@@ -1,6 +1,6 @@
 # ScorePulse 2.0
 
-Gestão de estudos para concursos: triagem principal via **colar JSON** (tutorial AI Studio), upload LLM opcional, árvore Matéria → Tópico → Assunto e blocos de questões.
+Gestão de estudos para concursos: triagem via **tutorial Gemini + colar/upload .txt**, árvore Matéria → Tópico → Assunto e blocos de questões.
 
 ## Stack
 
@@ -8,14 +8,14 @@ Gestão de estudos para concursos: triagem principal via **colar JSON** (tutoria
 - Prisma + SQLite (dev)
 - Zod (schemas alinhados ao Prisma)
 - Vercel AI SDK + `@ai-sdk/google` (`gemini-3.8-flash` padrão) — OpenAI opcional via `LLM_PROVIDER=openai`
-- PDF: `pdf-parse` (trechos/chunks) quando há texto; PDF escaneado + Gemini → envia **bytes** (`LLM_PDF_MODE=auto|pdf`)
+- PDF helpers no backend (`pdf-parse` / bytes) para rotas LLM internas; UI de editais usa fluxo .txt
 
 ## Fluxo de edital (2 etapas)
 
-1. **Triagem (principal)** — `/editais`: copiar prompt → AI Studio + PDF → colar JSON (`POST /api/editais/from-json`). Upload LLM (`POST /api/editais`) é opcional.
-2. **Estruturação** — confirmar cargo com **Colar JSON** (`POST /api/editais/[id]/cargo/from-json`) ou API opcional (`POST /api/editais/[id]/cargo`).
+1. **Triagem** — `/editais`: copiar prompt → [gemini.google.com](https://gemini.google.com/) + PDF → resposta **.txt / plain text only** → colar ou upload `.txt` (`POST /api/editais/from-json`).
+2. **Estruturação** — no cargo: mesmo fluxo com prompt de estrutura → colar/upload `.txt` (`POST /api/editais/[id]/cargo/from-json`).
 
-PDFs ficam em `uploads/` (gitignored); o caminho é salvo em `Edital.arquivoPath`.
+Os prompts exigem resposta em arquivo de texto simples (sem markdown/prosa).
 
 ## Como rodar
 

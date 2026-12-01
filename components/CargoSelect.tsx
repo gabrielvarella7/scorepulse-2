@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ESTRUTURA_PROMPT_FILENAME,
   ESTRUTURA_STUDIO_PROMPT,
@@ -36,15 +36,16 @@ export function CargoSelect({
   banca?: string | null;
 }) {
   const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [jsonCargoId, setJsonCargoId] = useState<string | null>(null);
-  const [jsonText, setJsonText] = useState("");
+  const [textoCargoId, setTextoCargoId] = useState<string | null>(null);
+  const [texto, setTexto] = useState("");
   const [copied, setCopied] = useState(false);
 
   const activeCargo = useMemo(
-    () => cargos.find((c) => c.id === jsonCargoId) ?? null,
-    [cargos, jsonCargoId],
+    () => cargos.find((c) => c.id === textoCargoId) ?? null,
+    [cargos, textoCargoId],
   );
 
   const estruturaPrompt = useMemo(() => {
@@ -66,42 +67,27 @@ Banca: ${banca ?? "não informada"}`;
     }
   }
 
-  async function selecionarViaApi(cargoId: string) {
-    setErro(null);
-    setPending(cargoId);
+  async function onPickTxt(file: File | null) {
+    if (!file) return;
     try {
-      const res = await fetch(`/api/editais/${editalId}/cargo`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cargoId }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Falha ao selecionar cargo");
-      const dest =
-        typeof json.redirectTo === "string"
-          ? json.redirectTo
-          : `/arvore?editalId=${editalId}&cargoId=${cargoId}`;
-      router.push(dest);
-      router.refresh();
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : "Erro");
-      setJsonCargoId(cargoId);
-    } finally {
-      setPending(null);
+      setTexto(await file.text());
+      setErro(null);
+    } catch {
+      setErro("Não foi possível ler o arquivo .txt.");
     }
   }
 
-  async function importarJson(cargoId: string) {
+  async function importarTexto(cargoId: string) {
     setErro(null);
     setPending(cargoId);
     try {
       const res = await fetch(`/api/editais/${editalId}/cargo/from-json`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cargoId, text: jsonText }),
+        body: JSON.stringify({ cargoId, text: texto }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Falha ao importar estrutura");
+      if (!res.ok) throw new Error(json.error ?? "Falha ao importar a árvore");
       const dest =
         typeof json.redirectTo === "string"
           ? json.redirectTo
@@ -135,38 +121,27 @@ Banca: ${banca ?? "não informada"}`;
                 <span className="ml-2 text-xs text-emerald-700">selecionado</span>
               ) : null}
             </span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={!!pending}
-                onClick={() => {
-                  setJsonCargoId(c.id);
-                  setErro(null);
-                }}
-                className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs text-sky-900 hover:bg-sky-100 disabled:opacity-50"
-              >
-                Colar JSON
-              </button>
-              <button
-                type="button"
-                disabled={!!pending}
-                onClick={() => selecionarViaApi(c.id)}
-                className="rounded-md border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50 disabled:opacity-50"
-                title="Usa a API/LLM com o PDF salvo (opcional)"
-              >
-                {pending === c.id && jsonCargoId !== c.id
-                  ? "Estruturando…"
-                  : "API (opcional)"}
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={!!pending}
+              onClick={() => {
+                setTextoCargoId(c.id);
+                setErro(null);
+                setTexto("");
+                if (fileRef.current) fileRef.current.value = "";
+              }}
+              className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs text-sky-900 hover:bg-sky-100 disabled:opacity-50"
+            >
+              Colar texto
+            </button>
           </li>
         ))}
       </ul>
 
-      {jsonCargoId && activeCargo ? (
+      {textoCargoId && activeCargo ? (
         <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50/50 p-3">
           <p className="text-sm font-medium text-zinc-800">
-            Estrutura via JSON — {activeCargo.nome}
+            Estrutura via texto — {activeCargo.nome}
           </p>
           <p className="text-xs text-zinc-600">
             Abra o{" "}
@@ -179,7 +154,7 @@ Banca: ${banca ?? "não informada"}`;
               Gemini
             </a>
             , anexe o PDF, use o prompt curto (pouca alta incidência) e cole o
-            JSON aqui.
+            texto (.txt) aqui.
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <button
@@ -203,20 +178,32 @@ Banca: ${banca ?? "não informada"}`;
             {estruturaPrompt}
           </pre>
           <textarea
-            value={jsonText}
-            onChange={(e) => setJsonText(e.target.value)}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
             rows={7}
-            placeholder='{ "materias": [ ... ] }'
+            placeholder="Cole aqui o texto (.txt) da árvore…"
             className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
           />
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-zinc-700">
+              Ou enviar arquivo .txt
+            </span>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".txt,text/plain"
+              onChange={(e) => onPickTxt(e.target.files?.[0] ?? null)}
+              className="block w-full text-xs text-zinc-700 file:mr-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2 file:py-1 file:text-sky-800"
+            />
+          </label>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={!!pending || !jsonText.trim()}
-              onClick={() => importarJson(jsonCargoId)}
+              disabled={!!pending || !texto.trim()}
+              onClick={() => importarTexto(textoCargoId)}
               className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800 disabled:opacity-60"
             >
-              {pending === jsonCargoId ? "Importando…" : "Importar árvore JSON"}
+              {pending === textoCargoId ? "Importando…" : "Importar árvore"}
             </button>
             <Link
               href="/"

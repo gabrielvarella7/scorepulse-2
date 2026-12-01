@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       const fileField = form.get("arquivo");
       if (typeof jsonField !== "string" || !jsonField.trim()) {
         return NextResponse.json(
-          { error: "Campo json obrigatório (cole o JSON da triagem)" },
+          { error: "Campo de texto obrigatório (cole o .txt da triagem)" },
           { status: 400 },
         );
       }
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
             : body.json;
       } else {
         return NextResponse.json(
-          { error: "Envie { text } ou { json } com a triagem" },
+          { error: "Envie o texto (.txt) da triagem" },
           { status: 400 },
         );
       }
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     console.error(err);
     if (err instanceof SyntaxError) {
       return NextResponse.json(
-        { error: "JSON inválido. Cole só o objeto JSON da triagem." },
+        { error: "Texto inválido. Cole só o conteúdo estruturado do .txt da triagem." },
         { status: 400 },
       );
     }
@@ -95,14 +95,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "JSON fora do schema de triagem (banca, titulo, cargos[].nome/nivel/materias).",
+            "Texto fora do formato de triagem (banca, titulo, cargos[].nome/nivel/materias).",
           details: err.flatten(),
         },
         { status: 400 },
       );
     }
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erro ao importar JSON" },
+      { error: err instanceof Error ? err.message : "Erro ao importar texto" },
       { status: 500 },
     );
   }

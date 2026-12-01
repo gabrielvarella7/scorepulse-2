@@ -42,7 +42,7 @@ export async function POST(
         typeof body.json === "string" ? unwrapJsonText(body.json) : body.json;
     } else {
       return NextResponse.json(
-        { error: "Envie { text } ou { json } com a estrutura" },
+        { error: "Envie o texto (.txt) da estrutura" },
         { status: 400 },
       );
     }
@@ -67,7 +67,7 @@ export async function POST(
     console.error(err);
     if (err instanceof SyntaxError) {
       return NextResponse.json(
-        { error: "JSON inválido. Cole só o objeto JSON da estrutura." },
+        { error: "Texto inválido. Cole só o conteúdo estruturado do .txt da estrutura." },
         { status: 400 },
       );
     }
@@ -75,7 +75,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            "JSON fora do schema (materias[].nome/peso/topicos[].assuntos).",
+            "Texto fora do formato (materias[].nome/peso/topicos[].assuntos).",
           details: err.flatten(),
         },
         { status: 400 },

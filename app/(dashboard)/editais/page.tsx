@@ -1,8 +1,6 @@
 import { CargoSelect } from "@/components/CargoSelect";
 import { EditalJsonImportForm } from "@/components/EditalJsonImportForm";
-import { EditalUploadForm } from "@/components/EditalUploadForm";
 import { isEditalDemo } from "@/lib/editais/demo";
-import { getLlmDisplayName } from "@/lib/llm/provider";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +24,6 @@ export default async function EditaisPage({
 
   const reais = editais.filter((e) => !isEditalDemo(e));
   const demos = editais.filter((e) => isEditalDemo(e));
-  const llmLabel = getLlmDisplayName();
 
   return (
     <div className="space-y-8">
@@ -35,7 +32,7 @@ export default async function EditaisPage({
           Editais
         </h1>
         <p className="mt-2 text-zinc-600">
-          Fluxo principal: prompt curto no{" "}
+          Prompt curto no{" "}
           <a
             href="https://gemini.google.com/"
             target="_blank"
@@ -44,30 +41,21 @@ export default async function EditaisPage({
           >
             Gemini
           </a>{" "}
-          → colar JSON aqui → confirmar cargo. API/{llmLabel} é opcional. Depois
-          use o panorama de prioridades.
+          → colar ou enviar o texto (.txt) aqui → confirmar cargo. Depois use o
+          panorama de prioridades.
         </p>
       </section>
 
       <EditalJsonImportForm />
 
-      <details className="rounded-xl border border-zinc-200 bg-white p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-zinc-800">
-          Opcional: upload automático via API ({llmLabel})
-        </summary>
-        <div className="mt-3">
-          <EditalUploadForm llmLabel={llmLabel} />
-        </div>
-      </details>
-
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Meus editais</h2>
         <p className="text-sm text-zinc-500">
-          Cargos da triagem (JSON ou API) — confirme só o cargo deste edital.
+          Cargos da triagem — confirme só o cargo deste edital.
         </p>
         {reais.length === 0 ? (
           <p className="text-zinc-600">
-            Nenhum edital ainda. Use o tutorial de colar JSON acima; o seed de
+            Nenhum edital ainda. Use o tutorial de colar texto acima; o seed de
             demonstração fica separado mais abaixo.
           </p>
         ) : (

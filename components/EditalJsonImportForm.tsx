@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   GEMINI_STUDIO_URL,
-  TRIAGEM_JSON_EXAMPLE,
   TRIAGEM_PROMPT_FILENAME,
   TRIAGEM_STUDIO_PROMPT,
+  TRIAGEM_TXT_EXAMPLE,
 } from "@/lib/editais/triagem-prompt";
 
 function downloadTxt(filename: string, content: string) {
@@ -22,7 +22,8 @@ function downloadTxt(filename: string, content: string) {
 
 export function EditalJsonImportForm() {
   const router = useRouter();
-  const [jsonText, setJsonText] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [texto, setTexto] = useState("");
   const [titulo, setTitulo] = useState("");
   const [pending, setPending] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -40,26 +41,38 @@ export function EditalJsonImportForm() {
     }
   }
 
+  async function onPickTxt(file: File | null) {
+    if (!file) return;
+    try {
+      const content = await file.text();
+      setTexto(content);
+      setErro(null);
+    } catch {
+      setErro("Não foi possível ler o arquivo .txt.");
+    }
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErro(null);
     setOkMsg(null);
     setNovoId(null);
     setPending(true);
-    const form = e.currentTarget;
-    const data = new FormData(form);
-    data.set("json", jsonText);
 
     try {
+      const data = new FormData();
+      data.set("json", texto);
+      if (titulo.trim()) data.set("titulo", titulo.trim());
+
       const res = await fetch("/api/editais/from-json", {
         method: "POST",
         body: data,
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Falha ao importar JSON");
-      form.reset();
-      setJsonText("");
+      if (!res.ok) throw new Error(body.error ?? "Falha ao importar o texto");
+      setTexto("");
       setTitulo("");
+      if (fileRef.current) fileRef.current.value = "";
       const n = Array.isArray(body.cargos) ? body.cargos.length : 0;
       const id = typeof body.id === "string" ? body.id : null;
       setNovoId(id);
@@ -86,10 +99,10 @@ export function EditalJsonImportForm() {
     <section className="space-y-4 rounded-xl border border-sky-200 bg-sky-50/40 p-4">
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-sky-800">
-          Fluxo principal (sem API)
+          Fluxo principal
         </p>
         <h2 className="mt-1 text-lg font-semibold text-zinc-900">
-          Tutorial: colar JSON da triagem
+          Tutorial: colar texto da triagem
         </h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-zinc-600">
           <li>
@@ -106,13 +119,16 @@ export function EditalJsonImportForm() {
           </li>
           <li>Anexe o PDF do edital.</li>
           <li>Cole o prompt curto (ou baixe o .txt) e envie.</li>
-          <li>Copie o JSON da resposta e cole aqui → Importar.</li>
+          <li>
+            Copie a resposta em texto (.txt) e cole ou envie o arquivo aqui →
+            Importar.
+          </li>
         </ol>
       </div>
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-zinc-800">Prompt curto</p>
+          <p className="text-sm font-medium text-zinc-800">Prompt curto (.txt)</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -137,10 +153,10 @@ export function EditalJsonImportForm() {
         </pre>
         <details className="text-sm text-zinc-600">
           <summary className="cursor-pointer font-medium text-zinc-700">
-            Exemplo de JSON esperado
+            Exemplo de texto esperado
           </summary>
           <pre className="mt-2 overflow-auto rounded-lg border border-zinc-200 bg-white p-3 text-xs whitespace-pre-wrap">
-            {TRIAGEM_JSON_EXAMPLE}
+            {TRIAGEM_TXT_EXAMPLE}
           </pre>
         </details>
       </div>
@@ -148,37 +164,36 @@ export function EditalJsonImportForm() {
       <form onSubmit={onSubmit} className="space-y-3">
         <label className="block space-y-1">
           <span className="text-sm font-medium text-zinc-800">
-            Colar JSON da triagem
+            Colar texto da triagem
           </span>
           <textarea
-            name="json"
             required
-            value={jsonText}
-            onChange={(e) => setJsonText(e.target.value)}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
             rows={8}
-            placeholder='{ "banca": "...", "titulo": "...", "cargos": [ ... ] }'
+            placeholder="Cole aqui o texto (.txt) gerado pelo Gemini…"
             className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-800"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-zinc-800">
+            Ou enviar arquivo .txt
+          </span>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".txt,text/plain"
+            onChange={(e) => onPickTxt(e.target.files?.[0] ?? null)}
+            className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:text-sky-800"
           />
         </label>
         <input
           type="text"
-          name="titulo"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
           placeholder="Título do edital (opcional)"
           className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
         />
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-zinc-800">
-            PDF opcional (para estruturação depois)
-          </span>
-          <input
-            type="file"
-            name="arquivo"
-            accept="application/pdf,.pdf"
-            className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:text-sky-800"
-          />
-        </label>
         {erro && <p className="text-sm text-red-600">{erro}</p>}
         {okMsg && (
           <div className="space-y-2">
@@ -203,10 +218,10 @@ export function EditalJsonImportForm() {
         )}
         <button
           type="submit"
-          disabled={pending || !jsonText.trim()}
+          disabled={pending || !texto.trim()}
           className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
         >
-          {pending ? "Importando…" : "Importar JSON"}
+          {pending ? "Importando…" : "Importar texto"}
         </button>
       </form>
     </section>
