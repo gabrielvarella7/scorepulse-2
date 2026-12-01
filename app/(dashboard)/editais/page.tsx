@@ -1,6 +1,7 @@
 import { CargoSelect } from "@/components/CargoSelect";
 import { EditalUploadForm } from "@/components/EditalUploadForm";
 import { isEditalDemo } from "@/lib/editais/demo";
+import { getLlmDisplayName } from "@/lib/llm/provider";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function EditaisPage({
 
   const reais = editais.filter((e) => !isEditalDemo(e));
   const demos = editais.filter((e) => isEditalDemo(e));
+  const llmLabel = getLlmDisplayName();
 
   return (
     <div className="space-y-8">
@@ -32,18 +34,18 @@ export default async function EditaisPage({
           Editais
         </h1>
         <p className="mt-2 text-zinc-600">
-          Envie o PDF ao Gemini para triagem, confirme o cargo e gere a árvore
-          Matéria → Tópico → Assunto.
+          Envie o PDF ao {llmLabel} para triagem, confirme o cargo e gere a
+          árvore Matéria → Tópico → Assunto.
         </p>
       </section>
 
-      <EditalUploadForm />
+      <EditalUploadForm llmLabel={llmLabel} />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Meus editais</h2>
         <p className="text-sm text-zinc-500">
-          Cargos abaixo vêm da triagem Gemini do PDF enviado — confirme só o
-          cargo do edital correspondente.
+          Cargos abaixo vêm da triagem LLM do PDF enviado — confirme só o cargo
+          do edital correspondente.
         </p>
         {reais.length === 0 ? (
           <p className="text-zinc-600">
@@ -104,7 +106,7 @@ export default async function EditaisPage({
               Dados fictícios do{" "}
               <code className="text-xs">npx prisma db seed</code> (Analista /
               Técnico Administrativo). Não use estes cargos para um PDF novo —
-              eles não vêm do Gemini.
+              eles não vêm da triagem LLM.
             </p>
           </div>
           <ul className="space-y-3">

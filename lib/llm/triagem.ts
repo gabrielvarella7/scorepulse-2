@@ -1,5 +1,10 @@
 import { generateObject } from "ai";
-import { getGeminiModel, pdfFilePart } from "./gemini";
+import {
+  buildEditalTextFallbackContent,
+  buildEditalUserContent,
+  getLlmModel,
+  shouldFallbackToPdfText,
+} from "./provider";
 import {
   TriagemResultSchema,
   normalizeTriagem,
@@ -19,31 +24,46 @@ Regras:
 - Responda apenas com o objeto JSON do schema.`;
 
 /**
- * Etapa 1 — Triagem: envia o PDF diretamente ao Gemini (bytes inline)
+ * Etapa 1 — Triagem: envia o PDF (bytes) ao LLM ativo (OpenAI padrão / Gemini)
  * e obtém JSON estrito via Structured Outputs / generateObject.
  */
 export async function triarEditalPdf(
   pdfBytes: Uint8Array | Buffer,
   arquivoNome?: string,
 ): Promise<ReturnType<typeof normalizeTriagem>> {
-  const model = getGeminiModel();
+  const model = getLlmModel();
+  const content = await buildEditalUserContent(
+    TRIAGEM_PROMPT,
+    pdfBytes,
+    arquivoNome,
+  );
 
-  const { object } = await generateObject({
-    model,
-    schema: TriagemResultSchema,
-    schemaName: "TriagemEdital",
-    schemaDescription:
-      "Triagem de edital de concurso: banca, cargos e matérias com peso",
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: TRIAGEM_PROMPT },
-          pdfFilePart(pdfBytes, arquivoNome ?? "edital.pdf"),
-        ],
-      },
-    ],
-  });
+  let object;
+  try {
+    ({ object } = await generateObject({
+      model,
+      schema: TriagemResultSchema,
+      schemaName: "TriagemEdital",
+      schemaDescription:
+        "Triagem de edital de concurso: banca, cargos e matérias com peso",
+      messages: [{ role: "user", content }],
+    }));
+  } catch (err) {
+    if (!shouldFallbackToPdfText(err)) throw err;
+    const fallback = await buildEditalTextFallbackContent(
+      TRIAGEM_PROMPT,
+      pdfBytes,
+      arquivoNome,
+    );
+    ({ object } = await generateObject({
+      model,
+      schema: TriagemResultSchema,
+      schemaName: "TriagemEdital",
+      schemaDescription:
+        "Triagem de edital de concurso: banca, cargos e matérias com peso",
+      messages: [{ role: "user", content: fallback }],
+    }));
+  }
 
   const parsed = TriagemResultSchema.parse(object) as TriagemResult;
   if (!parsed.cargos.length) {

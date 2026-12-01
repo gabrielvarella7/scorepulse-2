@@ -1,5 +1,10 @@
 import { generateObject } from "ai";
-import { getGeminiModel, pdfFilePart } from "./gemini";
+import {
+  buildEditalTextFallbackContent,
+  buildEditalUserContent,
+  getLlmModel,
+  shouldFallbackToPdfText,
+} from "./provider";
 import {
   EstruturacaoResultSchema,
   type EstruturacaoResult,
@@ -23,7 +28,7 @@ export async function estruturarCargoPdf(params: {
   banca?: string | null;
   materiasTriagem: MateriaTriagemInput[];
 }): Promise<EstruturacaoResult> {
-  const model = getGeminiModel();
+  const model = getLlmModel();
   const materiasJson = JSON.stringify(params.materiasTriagem, null, 2);
 
   const prompt = `Você é especialista em concursos públicos brasileiros e em conteúdo programático.
@@ -45,22 +50,38 @@ Regras:
 - Mantenha o peso de cada matéria alinhado à triagem.
 - Responda apenas com o objeto JSON do schema.`;
 
-  const { object } = await generateObject({
-    model,
-    schema: EstruturacaoResultSchema,
-    schemaName: "EstruturaEditalCargo",
-    schemaDescription:
-      "Árvore Matéria → Tópico → Assunto com altaIncidencia por assunto",
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: prompt },
-          pdfFilePart(params.pdfBytes, params.arquivoNome ?? "edital.pdf"),
-        ],
-      },
-    ],
-  });
+  const content = await buildEditalUserContent(
+    prompt,
+    params.pdfBytes,
+    params.arquivoNome,
+  );
+
+  let object;
+  try {
+    ({ object } = await generateObject({
+      model,
+      schema: EstruturacaoResultSchema,
+      schemaName: "EstruturaEditalCargo",
+      schemaDescription:
+        "Árvore Matéria → Tópico → Assunto com altaIncidencia por assunto",
+      messages: [{ role: "user", content }],
+    }));
+  } catch (err) {
+    if (!shouldFallbackToPdfText(err)) throw err;
+    const fallback = await buildEditalTextFallbackContent(
+      prompt,
+      params.pdfBytes,
+      params.arquivoNome,
+    );
+    ({ object } = await generateObject({
+      model,
+      schema: EstruturacaoResultSchema,
+      schemaName: "EstruturaEditalCargo",
+      schemaDescription:
+        "Árvore Matéria → Tópico → Assunto com altaIncidencia por assunto",
+      messages: [{ role: "user", content: fallback }],
+    }));
+  }
 
   const parsed = EstruturacaoResultSchema.parse(object);
   if (!parsed.materias.length) {

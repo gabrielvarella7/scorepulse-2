@@ -2,7 +2,7 @@ import { readFile } from "fs/promises";
 
 /**
  * Lê bytes do PDF persistido em disco.
- * A extração semântica é feita pelo Gemini (multimodal), não por pdf-parse.
+ * A extração semântica é feita pelo LLM multimodal; pdf-parse é fallback.
  */
 export async function lerPdfBytes(arquivoPath: string): Promise<Buffer> {
   return readFile(arquivoPath);

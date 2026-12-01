@@ -4,23 +4,39 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 function humanizeUploadError(raw: string): string {
-  if (/API key not valid|API_KEY_INVALID|api key/i.test(raw)) {
+  if (/Incorrect API key|invalid_api_key|API key not valid|API_KEY_INVALID/i.test(raw)) {
+    if (/GOOGLE_GENERATIVE|Gemini|AI Studio/i.test(raw)) {
+      return (
+        "Chave Gemini inválida (GOOGLE_GENERATIVE_AI_API_KEY). " +
+        "Atualize o .env e reinicie o `npm run dev`."
+      );
+    }
     return (
-      "Chave Gemini inválida (GOOGLE_GENERATIVE_AI_API_KEY). " +
-      "Crie uma chave em https://aistudio.google.com/apikey, cole no .env " +
+      "Chave OpenAI inválida (OPENAI_API_KEY). " +
+      "Crie uma chave em https://platform.openai.com/api-keys, cole no .env " +
       "e reinicie o `npm run dev` (o Next só lê .env na inicialização)."
     );
   }
-  if (/não configurada/i.test(raw)) {
+  if (/OPENAI_API_KEY não configurada/i.test(raw)) {
+    return (
+      "OPENAI_API_KEY não configurada no .env. " +
+      "Defina a chave e reinicie o `npm run dev`."
+    );
+  }
+  if (/GOOGLE_GENERATIVE_AI_API_KEY não configurada/i.test(raw)) {
     return (
       "GOOGLE_GENERATIVE_AI_API_KEY não configurada no .env. " +
-      "Defina a chave e reinicie o `npm run dev`."
+      "Defina a chave (LLM_PROVIDER=gemini) e reinicie o `npm run dev`."
     );
   }
   return raw;
 }
 
-export function EditalUploadForm() {
+export function EditalUploadForm({
+  llmLabel = "OpenAI (gpt-4o)",
+}: {
+  llmLabel?: string;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -72,8 +88,8 @@ export function EditalUploadForm() {
     >
       <h2 className="font-semibold text-zinc-900">Enviar edital (PDF)</h2>
       <p className="text-sm text-zinc-500">
-        O PDF é enviado ao Gemini ({`gemini-3.8-flash`}) para triagem: banca,
-        cargos e matérias com peso. Depois escolha o cargo{" "}
+        O PDF é enviado ao {llmLabel} para triagem: banca, cargos e matérias
+        com peso. Depois escolha o cargo{" "}
         <span className="font-medium text-zinc-700">deste edital</span> para
         montar a árvore.
       </p>
@@ -97,7 +113,7 @@ export function EditalUploadForm() {
         disabled={pending}
         className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
       >
-        {pending ? "Triagem com Gemini…" : "Enviar edital"}
+        {pending ? `Triagem com ${llmLabel}…` : "Enviar edital"}
       </button>
     </form>
   );

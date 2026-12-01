@@ -1,4 +1,4 @@
-/** Seed demo edital from `prisma/seed.ts` — not a real Gemini upload. */
+/** Seed demo edital from `prisma/seed.ts` — not a real LLM upload. */
 export function isEditalDemo(edital: {
   arquivoNome?: string | null;
   arquivoPath?: string | null;
