@@ -8,7 +8,7 @@ Gestão de estudos para concursos: upload de edital (PDF), triagem/estruturaçã
 - Prisma + SQLite (dev)
 - Zod (schemas alinhados ao Prisma)
 - Vercel AI SDK + `@ai-sdk/google` (`gemini-3.8-flash` padrão) — OpenAI opcional via `LLM_PROVIDER=openai`
-- PDF: **texto extraído** com `pdf-parse` (trechos/chunks) para não estourar contexto (Gemini e OpenAI); `LLM_PDF_MODE=pdf` só para PDFs pequenos
+- PDF: `pdf-parse` (trechos/chunks) quando há texto; PDF escaneado + Gemini → envia **bytes** (`LLM_PDF_MODE=auto|pdf`)
 
 ## Fluxo de edital (2 etapas)
 
@@ -44,7 +44,7 @@ DATABASE_URL="file:./dev.db"
 LLM_PROVIDER=gemini
 GOOGLE_GENERATIVE_AI_API_KEY=sua_chave_aqui
 GEMINI_MODEL=gemini-3.8-flash
-LLM_PDF_MODE=text
+LLM_PDF_MODE=auto
 # OpenAI opcional:
 # LLM_PROVIDER=openai
 # OPENAI_API_KEY=...
@@ -54,7 +54,7 @@ LLM_PDF_MODE=text
 - `LLM_PROVIDER` — `gemini` (padrão) ou `openai`.
 - `GOOGLE_GENERATIVE_AI_API_KEY` — obrigatória com provider Gemini (AI Studio). Aceita chaves `AIza…` e as mais novas `AQ.A…`.
 - `GEMINI_MODEL` — padrão `gemini-3.8-flash`.
-- `LLM_PDF_MODE` — `text` (padrão; trechos/chunks) ou `pdf`.
+- `LLM_PDF_MODE` — `auto` (Gemini: texto se der, bytes se escaneado), `text` ou `pdf`.
 - `OPENAI_API_KEY` / `OPENAI_MODEL` — só se `LLM_PROVIDER=openai`.
 
 Após alterar o `.env`, **reinicie** `npm run dev` (Next só carrega env na inicialização).

@@ -32,7 +32,7 @@ export async function estruturarCargoPdf(params: {
   const materiasJson = JSON.stringify(params.materiasTriagem, null, 2);
 
   const prompt = `Você é especialista em concursos públicos brasileiros e em conteúdo programático.
-Com base no trecho do edital abaixo (focado no cargo), estruture a árvore de estudos do cargo selecionado.
+Com base no edital (trecho focado no cargo ou PDF anexo), estruture a árvore de estudos do cargo selecionado.
 
 Cargo: ${params.cargoNome}
 Nível: ${params.nivel}

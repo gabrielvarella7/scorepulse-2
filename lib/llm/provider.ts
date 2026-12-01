@@ -9,6 +9,10 @@ import {
 } from "./pdf";
 
 export type LlmProvider = "openai" | "gemini";
+export type PdfMode = "text" | "pdf" | "auto";
+
+/** Minimum extracted chars to treat a PDF as textual (not scanned). */
+const MIN_USABLE_TEXT_CHARS = 200;
 
 /** Default is Gemini — OpenAI remains available via LLM_PROVIDER=openai. */
 export function getLlmProvider(): LlmProvider {
@@ -33,7 +37,7 @@ export function getLlmModel() {
   return getLlmProvider() === "gemini" ? getGeminiModel() : getOpenAIModel();
 }
 
-/** PDF file part for multimodal generateObject (small PDFs / Gemini). */
+/** PDF file part for multimodal generateObject (Gemini / small OpenAI PDFs). */
 export function pdfFilePart(
   pdfBytes: Uint8Array | Buffer,
   filename = "edital.pdf",
@@ -52,28 +56,45 @@ export type UserContentPart =
 
 /**
  * LLM_PDF_MODE:
- * - text (default / auto): pdf-parse excerpts + chunking (safe for large editais)
- * - pdf: send file bytes (only safe for small PDFs)
+ * - auto (default for Gemini): text when extractable; PDF bytes if scanned/empty
+ * - text: always pdf-parse excerpts (fails on image-only PDFs)
+ * - pdf: always send file bytes (Gemini; OpenAI only if small)
  */
-export function getPdfMode(): "text" | "pdf" {
+export function getPdfMode(): PdfMode {
   const raw = process.env.LLM_PDF_MODE?.trim().toLowerCase();
-  if (raw === "pdf") return "pdf";
-  // text | auto | unset → text chunking for both Gemini and OpenAI
-  return "text";
+  if (raw === "pdf" || raw === "text" || raw === "auto") return raw;
+  // unset: Gemini → auto (handles scanned); OpenAI → text (chunking)
+  return getLlmProvider() === "gemini" ? "auto" : "text";
 }
 
+export function emptyPdfExtract(): PdfExtract {
+  return { text: "", pages: [], pageCount: 0 };
+}
+
+export function hasUsablePdfText(extract: PdfExtract | null): boolean {
+  return !!extract && extract.text.trim().length >= MIN_USABLE_TEXT_CHARS;
+}
+
+export async function tryLoadPdfExtract(
+  pdfBytes: Uint8Array | Buffer,
+  arquivoNome?: string,
+): Promise<PdfExtract | null> {
+  const buf = Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes);
+  return extrairTextoPdfDetalhado(buf, arquivoNome);
+}
+
+/** @deprecated prefer tryLoadPdfExtract — kept for callers that require text. */
 export async function loadPdfExtract(
   pdfBytes: Uint8Array | Buffer,
   arquivoNome?: string,
 ): Promise<PdfExtract> {
-  const buf = Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes);
-  const extract = await extrairTextoPdfDetalhado(buf, arquivoNome);
-  if (!extract) {
+  const extract = await tryLoadPdfExtract(pdfBytes, arquivoNome);
+  if (!hasUsablePdfText(extract)) {
     throw new Error(
-      "Não foi possível extrair texto do PDF. Envie um PDF com texto selecionável (não só imagem).",
+      "Não foi possível extrair texto do PDF. Envie um PDF com texto selecionável (não só imagem), ou use LLM_PROVIDER=gemini com LLM_PDF_MODE=auto|pdf.",
     );
   }
-  return extract;
+  return extract!;
 }
 
 export function buildTextUserContent(
@@ -89,31 +110,77 @@ export function buildTextUserContent(
   ];
 }
 
+export function buildPdfBytesUserContent(
+  prompt: string,
+  pdfBytes: Uint8Array | Buffer,
+  arquivoNome?: string,
+): UserContentPart[] {
+  return [
+    { type: "text", text: prompt },
+    pdfFilePart(pdfBytes, arquivoNome ?? "edital.pdf"),
+  ];
+}
+
+function shouldSendPdfBytes(opts: {
+  mode: PdfMode;
+  usableText: boolean;
+  byteLength: number;
+}): boolean {
+  const { mode, usableText, byteLength } = opts;
+  const provider = getLlmProvider();
+
+  if (mode === "text") return false;
+
+  if (mode === "pdf") {
+    if (provider === "gemini") return true;
+    // OpenAI: only if reasonably small
+    return byteLength <= 400_000;
+  }
+
+  // auto: prefer text when usable; PDF bytes for Gemini when scanned/empty
+  if (usableText) return false;
+  return provider === "gemini";
+}
+
 export async function buildTriagemUserContent(
   prompt: string,
   pdfBytes: Uint8Array | Buffer,
   arquivoNome?: string,
   maxChars?: number,
-): Promise<{ content: UserContentPart[]; extract: PdfExtract }> {
-  const extract = await loadPdfExtract(pdfBytes, arquivoNome);
+): Promise<{
+  content: UserContentPart[];
+  extract: PdfExtract;
+  usedPdfBytes: boolean;
+}> {
   const mode = getPdfMode();
   const bytes = Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes);
+  const extract = (await tryLoadPdfExtract(bytes, arquivoNome)) ?? emptyPdfExtract();
+  const usableText = hasUsablePdfText(extract);
 
-  // PDF bytes only for small files in pdf mode (avoid context blow-ups)
-  const smallEnough = bytes.length <= 400_000 && extract.pageCount <= 15;
-  if (mode === "pdf" && smallEnough) {
+  if (
+    shouldSendPdfBytes({
+      mode,
+      usableText,
+      byteLength: bytes.length,
+    })
+  ) {
     return {
       extract,
-      content: [
-        { type: "text", text: prompt },
-        pdfFilePart(bytes, arquivoNome ?? "edital.pdf"),
-      ],
+      usedPdfBytes: true,
+      content: buildPdfBytesUserContent(prompt, bytes, arquivoNome),
     };
+  }
+
+  if (!usableText) {
+    throw new Error(
+      "Não foi possível extrair texto do PDF (provável PDF escaneado/imagem). Com Gemini, use LLM_PDF_MODE=auto ou pdf e reinicie o npm run dev.",
+    );
   }
 
   const excerpt = montarTrechoTriagem(extract, maxChars);
   return {
     extract,
+    usedPdfBytes: false,
     content: buildTextUserContent(
       prompt,
       excerpt,
@@ -132,7 +199,27 @@ export async function buildEstruturaUserContent(
     maxChars?: number;
   },
 ): Promise<UserContentPart[]> {
-  const extract = await loadPdfExtract(pdfBytes, opts.arquivoNome);
+  const mode = getPdfMode();
+  const bytes = Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes);
+  const extract = (await tryLoadPdfExtract(bytes, opts.arquivoNome)) ?? emptyPdfExtract();
+  const usableText = hasUsablePdfText(extract);
+
+  if (
+    shouldSendPdfBytes({
+      mode,
+      usableText,
+      byteLength: bytes.length,
+    })
+  ) {
+    return buildPdfBytesUserContent(prompt, bytes, opts.arquivoNome);
+  }
+
+  if (!usableText) {
+    throw new Error(
+      "Não foi possível extrair texto do PDF para estruturação. Com Gemini, use LLM_PDF_MODE=auto ou pdf.",
+    );
+  }
+
   const excerpt = montarTrechoCargo(
     extract,
     opts.cargoNome,
@@ -146,9 +233,8 @@ export async function buildEstruturaUserContent(
   );
 }
 
-/** If PDF file parts fail or context overflows, prefer text excerpts. */
+/** If PDF file parts fail or context overflows, prefer text excerpts when available. */
 export function shouldFallbackToPdfText(err: unknown): boolean {
-  if (getPdfMode() === "text") return false;
   const msg = err instanceof Error ? err.message : String(err);
   return (
     isContextWindowError(err) ||

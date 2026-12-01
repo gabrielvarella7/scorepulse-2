@@ -3,6 +3,7 @@ import {
   buildTextUserContent,
   buildTriagemUserContent,
   getLlmModel,
+  hasUsablePdfText,
   isContextWindowError,
   shouldFallbackToPdfText,
 } from "./provider";
@@ -19,11 +20,11 @@ import {
 } from "./schemas";
 
 const TRIAGEM_PROMPT = `Você é especialista em concursos públicos brasileiros.
-Analise o trecho do edital abaixo e extraia a triagem estruturada.
+Analise o edital (trecho de texto ou PDF anexo) e extraia a triagem estruturada.
 
 Regras:
 - Identifique a banca organizadora (CESPE/Cebraspe, FCC, FGV, VUNESP, IBFC, etc.).
-- Liste TODOS os cargos com escolaridade MEDIO ou SUPERIOR visíveis no trecho.
+- Liste TODOS os cargos com escolaridade MEDIO ou SUPERIOR.
 - Para cada cargo, liste as matérias/disciplinas da prova objetiva (ou discursiva se for o caso principal), com peso e quantidade de questões quando o edital informar.
 - Se o peso não estiver explícito, use 1.
 - Se a quantidade de questões não estiver explícita, use null.
@@ -83,6 +84,9 @@ async function generateTriagem(
 }
 
 async function triarComChunks(extract: PdfExtract): Promise<TriagemResult> {
+  if (!hasUsablePdfText(extract)) {
+    return { banca: null, titulo: null, cargos: [] };
+  }
   const chunks = chunkTextoTriagem(extract);
   const partials: TriagemResult[] = [];
   for (const chunk of chunks) {
@@ -112,16 +116,16 @@ async function triarComChunks(extract: PdfExtract): Promise<TriagemResult> {
 }
 
 /**
- * Etapa 1 — Triagem: pdf-parse → trechos truncados/chunked → Structured Outputs.
- * Evita estourar a janela de contexto com PDFs grandes (ex.: CREMERJ ~60 págs).
- * Provider padrão: Gemini (`LLM_PROVIDER=gemini`); OpenAI opcional.
+ * Etapa 1 — Triagem:
+ * - PDF textual: pdf-parse → trechos/chunks
+ * - PDF escaneado + Gemini: envia bytes do PDF (LLM_PDF_MODE=auto|pdf)
  */
 export async function triarEditalPdf(
   pdfBytes: Uint8Array | Buffer,
   arquivoNome?: string,
 ): Promise<ReturnType<typeof normalizeTriagem>> {
   const maxChars = triagemMaxChars();
-  const { extract, content } = await buildTriagemUserContent(
+  const { extract, content, usedPdfBytes } = await buildTriagemUserContent(
     TRIAGEM_PROMPT,
     pdfBytes,
     arquivoNome,
@@ -135,9 +139,12 @@ export async function triarEditalPdf(
       "Triagem de edital de concurso: banca, cargos e matérias com peso",
     );
   } catch (err) {
-    if (!(shouldFallbackToPdfText(err) || isContextWindowError(err))) {
-      throw err;
-    }
+    const canTightenText =
+      hasUsablePdfText(extract) &&
+      (shouldFallbackToPdfText(err) || isContextWindowError(err));
+
+    if (!canTightenText) throw err;
+
     const tight = montarTrechoTriagem(extract, Math.floor(maxChars * 0.55));
     try {
       parsed = await generateTriagem(
@@ -150,11 +157,17 @@ export async function triarEditalPdf(
     }
   }
 
-  if (extract.pageCount > 20 && parsed.cargos.length < 2) {
+  // Completar via chunks só quando há texto útil e não usamos PDF bytes
+  if (
+    !usedPdfBytes &&
+    hasUsablePdfText(extract) &&
+    extract.pageCount > 20 &&
+    parsed.cargos.length < 2
+  ) {
     parsed = mergeTriagens([parsed, await triarComChunks(extract)]);
   }
 
-  if (!parsed.cargos.length) {
+  if (!parsed.cargos.length && !usedPdfBytes && hasUsablePdfText(extract)) {
     parsed = await triarComChunks(extract);
   }
 
