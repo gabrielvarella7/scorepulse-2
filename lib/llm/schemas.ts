@@ -46,7 +46,7 @@ export const EstruturaAssuntoSchema = z.object({
   altaIncidencia: z
     .boolean()
     .describe(
-      "true se o assunto costuma cair com alta frequência em provas da banca/nível",
+      "true só para os ~15–20% assuntos mais cobrados na banca/nível; default false",
     ),
 });
 

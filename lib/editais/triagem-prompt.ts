@@ -1,37 +1,14 @@
-/** Prompt para colar no Google AI Studio (ou outro chat) com o PDF do edital. */
-export const TRIAGEM_STUDIO_PROMPT = `Você é especialista em concursos públicos brasileiros.
-Analise o PDF do edital anexo e responda APENAS com um único objeto JSON válido (sem markdown, sem comentários) neste formato exato:
+/** Prompt curto (triagem) — copiar ou baixar .txt para o Gemini / AI Studio. */
+export const TRIAGEM_STUDIO_PROMPT = `Analise o PDF do edital anexo.
+Responda SÓ com JSON válido (sem markdown):
 
-{
-  "banca": "string ou null",
-  "titulo": "string curta do concurso/edital ou null",
-  "cargos": [
-    {
-      "nome": "nome do cargo conforme o edital",
-      "nivel": "MEDIO" | "SUPERIOR",
-      "materias": [
-        {
-          "nome": "disciplina",
-          "peso": 1,
-          "qtdQuestoes": null
-        }
-      ]
-    }
-  ]
-}
+{"banca":string|null,"titulo":string|null,"cargos":[{"nome":string,"nivel":"MEDIO"|"SUPERIOR","materias":[{"nome":string,"peso":number,"qtdQuestoes":number|null}]}]}
 
-Regras:
-- Identifique a banca (CESPE/Cebraspe, FCC, FGV, VUNESP, IBFC, etc.) ou null.
-- Liste TODOS os cargos com escolaridade MEDIO ou SUPERIOR.
-- Para cada cargo, liste as matérias da prova objetiva (ou discursiva principal) com peso e qtdQuestoes (número ou null).
-- Se o peso não estiver explícito, use 1.
-- Ignore cronogramas, taxas e anexos sem conteúdo programático.
-- Não invente cargos/matérias fora do edital.
-- Saída: somente o JSON.`;
+Regras: todos os cargos MEDIO/SUPERIOR; matérias da prova com peso (1 se omitido) e qtdQuestoes (null se omitido); não invente; ignore cronograma/taxas.`;
 
 export const TRIAGEM_JSON_EXAMPLE = `{
   "banca": "IBFC",
-  "titulo": "CREMERJ — Concurso Público 1/2026",
+  "titulo": "CREMERJ — Concurso 1/2026",
   "cargos": [
     {
       "nome": "Analista Administrativo",
@@ -44,29 +21,15 @@ export const TRIAGEM_JSON_EXAMPLE = `{
   ]
 }`;
 
-export const ESTRUTURA_STUDIO_PROMPT = `Você é especialista em concursos públicos brasileiros e em conteúdo programático.
-Com base no PDF do edital anexo e no cargo indicado abaixo, responda APENAS com um único objeto JSON válido (sem markdown) neste formato:
+/** Prompt curto (estruturação) — pouca alta incidência (máx. ~20% dos assuntos). */
+export const ESTRUTURA_STUDIO_PROMPT = `Com o PDF do edital e o cargo abaixo, responda SÓ com JSON válido (sem markdown):
 
-{
-  "materias": [
-    {
-      "nome": "nome da matéria",
-      "peso": 1,
-      "topicos": [
-        {
-          "nome": "tópico",
-          "assuntos": [
-            { "nome": "assunto específico", "altaIncidencia": true }
-          ]
-        }
-      ]
-    }
-  ]
-}
+{"materias":[{"nome":string,"peso":number,"topicos":[{"nome":string,"assuntos":[{"nome":string,"altaIncidencia":boolean}]}]}]}
 
-Regras:
-- Hierarquia: Matéria → Tópico → Assunto.
-- Expanda tópicos genéricos em assuntos concretos e praticáveis.
-- Use as matérias da triagem como base (não invente matérias fora do edital).
-- altaIncidencia=true quando costuma cair com frequência na banca/nível.
-- Saída: somente o JSON.`;
+Regras: Matéria→Tópico→Assunto concretos; use matérias da triagem; NÃO marque a maioria como alta incidência — altaIncidencia=true só nos ~15–20% mais cobrados na banca/nível (resto false).`;
+
+export const TRIAGEM_PROMPT_FILENAME = "scorepulse-prompt-triagem.txt";
+export const ESTRUTURA_PROMPT_FILENAME = "scorepulse-prompt-estrutura.txt";
+
+export const GEMINI_STUDIO_URL =
+  "https://aistudio.google.com/prompts/new_chat";

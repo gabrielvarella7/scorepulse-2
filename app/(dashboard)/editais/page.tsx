@@ -35,9 +35,17 @@ export default async function EditaisPage({
           Editais
         </h1>
         <p className="mt-2 text-zinc-600">
-          Fluxo principal: gere o JSON da triagem no AI Studio e cole aqui.
-          Depois confirme o cargo (também dá para colar o JSON da árvore). A
-          API/{llmLabel} fica opcional.
+          Fluxo principal: prompt curto no{" "}
+          <a
+            href="https://aistudio.google.com/prompts/new_chat"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-sky-800 underline underline-offset-2"
+          >
+            Gemini
+          </a>{" "}
+          → colar JSON aqui → confirmar cargo. API/{llmLabel} é opcional. Depois
+          use o panorama de prioridades.
         </p>
       </section>
 

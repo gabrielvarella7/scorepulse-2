@@ -1,8 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ESTRUTURA_STUDIO_PROMPT } from "@/lib/editais/triagem-prompt";
+import {
+  ESTRUTURA_PROMPT_FILENAME,
+  ESTRUTURA_STUDIO_PROMPT,
+  GEMINI_STUDIO_URL,
+} from "@/lib/editais/triagem-prompt";
 
 type Cargo = {
   id: string;
@@ -10,6 +15,16 @@ type Cargo = {
   nivel: string;
   selecionado: boolean;
 };
+
+function downloadTxt(filename: string, content: string) {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function CargoSelect({
   editalId,
@@ -107,7 +122,10 @@ Banca: ${banca ?? "não informada"}`;
       </p>
       <ul className="space-y-2">
         {cargos.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+          <li
+            key={c.id}
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
             <span className="text-sm text-zinc-800">
               {c.nome}{" "}
               <span className="text-zinc-500">
@@ -121,17 +139,6 @@ Banca: ${banca ?? "não informada"}`;
               <button
                 type="button"
                 disabled={!!pending}
-                onClick={() => selecionarViaApi(c.id)}
-                className="rounded-md border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50 disabled:opacity-50"
-                title="Usa a API/LLM com o PDF salvo (opcional)"
-              >
-                {pending === c.id && jsonCargoId !== c.id
-                  ? "Estruturando…"
-                  : "Confirmar (API)"}
-              </button>
-              <button
-                type="button"
-                disabled={!!pending}
                 onClick={() => {
                   setJsonCargoId(c.id);
                   setErro(null);
@@ -139,6 +146,17 @@ Banca: ${banca ?? "não informada"}`;
                 className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs text-sky-900 hover:bg-sky-100 disabled:opacity-50"
               >
                 Colar JSON
+              </button>
+              <button
+                type="button"
+                disabled={!!pending}
+                onClick={() => selecionarViaApi(c.id)}
+                className="rounded-md border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50 disabled:opacity-50"
+                title="Usa a API/LLM com o PDF salvo (opcional)"
+              >
+                {pending === c.id && jsonCargoId !== c.id
+                  ? "Estruturando…"
+                  : "API (opcional)"}
               </button>
             </div>
           </li>
@@ -151,36 +169,62 @@ Banca: ${banca ?? "não informada"}`;
             Estrutura via JSON — {activeCargo.nome}
           </p>
           <p className="text-xs text-zinc-600">
-            No AI Studio: anexe o PDF, cole o prompt, depois cole o JSON aqui
-            (sem chamar a API do app).
+            Abra o{" "}
+            <a
+              href={GEMINI_STUDIO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-sky-800 underline underline-offset-2"
+            >
+              Gemini (AI Studio)
+            </a>
+            , anexe o PDF, use o prompt curto (pouca alta incidência) e cole o
+            JSON aqui.
           </p>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={copyPrompt}
               className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs"
             >
-              {copied ? "Copiado!" : "Copiar prompt"}
+              {copied ? "Copiado!" : "Copiar"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                downloadTxt(ESTRUTURA_PROMPT_FILENAME, estruturaPrompt)
+              }
+              className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs"
+            >
+              Baixar .txt
             </button>
           </div>
-          <pre className="max-h-32 overflow-auto rounded border border-zinc-200 bg-white p-2 text-[11px] whitespace-pre-wrap text-zinc-700">
+          <pre className="max-h-28 overflow-auto rounded border border-zinc-200 bg-white p-2 text-[11px] whitespace-pre-wrap text-zinc-700">
             {estruturaPrompt}
           </pre>
           <textarea
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
-            rows={8}
+            rows={7}
             placeholder='{ "materias": [ ... ] }'
             className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
           />
-          <button
-            type="button"
-            disabled={!!pending || !jsonText.trim()}
-            onClick={() => importarJson(jsonCargoId)}
-            className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800 disabled:opacity-60"
-          >
-            {pending === jsonCargoId ? "Importando…" : "Importar árvore JSON"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={!!pending || !jsonText.trim()}
+              onClick={() => importarJson(jsonCargoId)}
+              className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800 disabled:opacity-60"
+            >
+              {pending === jsonCargoId ? "Importando…" : "Importar árvore JSON"}
+            </button>
+            <Link
+              href="/"
+              className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-100"
+            >
+              Ver panorama
+            </Link>
+          </div>
         </div>
       ) : null}
 

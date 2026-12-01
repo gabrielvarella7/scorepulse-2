@@ -45,7 +45,7 @@ Regras:
 - Hierarquia obrigatória: Matéria → Tópico → Assunto.
 - Expanda tópicos genéricos do edital (ex.: "Noções de Direito Administrativo", "Língua Portuguesa") em tópicos e assuntos concretos e praticáveis.
 - Cada tópico deve ter vários assuntos específicos (não deixe só "conceitos gerais").
-- Marque altaIncidencia=true nos assuntos que costumam cair com frequência em provas da banca/nível informados.
+- Marque altaIncidencia=true só nos ~15–20% dos assuntos mais cobrados na banca/nível; o restante false (não marque a maioria).
 - Use as matérias da triagem como base; pode refinar nomes se o edital for mais preciso, mas não invente matérias fora do edital.
 - Mantenha o peso de cada matéria alinhado à triagem.
 - Responda apenas com o objeto JSON do schema.`;

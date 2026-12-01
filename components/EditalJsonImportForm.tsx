@@ -1,11 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  GEMINI_STUDIO_URL,
   TRIAGEM_JSON_EXAMPLE,
+  TRIAGEM_PROMPT_FILENAME,
   TRIAGEM_STUDIO_PROMPT,
 } from "@/lib/editais/triagem-prompt";
+
+function downloadTxt(filename: string, content: string) {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function EditalJsonImportForm() {
   const router = useRouter();
@@ -14,6 +27,7 @@ export function EditalJsonImportForm() {
   const [pending, setPending] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [novoId, setNovoId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   async function copyPrompt() {
@@ -22,7 +36,7 @@ export function EditalJsonImportForm() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setErro("Não foi possível copiar. Selecione o texto do prompt manualmente.");
+      setErro("Não foi possível copiar. Baixe o .txt ou selecione o texto.");
     }
   }
 
@@ -30,6 +44,7 @@ export function EditalJsonImportForm() {
     e.preventDefault();
     setErro(null);
     setOkMsg(null);
+    setNovoId(null);
     setPending(true);
     const form = e.currentTarget;
     const data = new FormData(form);
@@ -46,10 +61,11 @@ export function EditalJsonImportForm() {
       setJsonText("");
       setTitulo("");
       const n = Array.isArray(body.cargos) ? body.cargos.length : 0;
-      setOkMsg(
-        `${body.titulo}: importado (${n} cargo${n === 1 ? "" : "s"}). Confirme o cargo abaixo.`,
-      );
       const id = typeof body.id === "string" ? body.id : null;
+      setNovoId(id);
+      setOkMsg(
+        `${body.titulo}: importado (${n} cargo${n === 1 ? "" : "s"}). Confirme o cargo abaixo ou veja o panorama.`,
+      );
       router.replace(id ? `/editais?novo=${id}` : "/editais");
       router.refresh();
       if (id) {
@@ -79,33 +95,44 @@ export function EditalJsonImportForm() {
           <li>
             Abra o{" "}
             <a
-              href="https://aistudio.google.com/"
+              href={GEMINI_STUDIO_URL}
               target="_blank"
               rel="noreferrer"
-              className="text-sky-800 underline underline-offset-2"
+              className="font-medium text-sky-800 underline underline-offset-2"
             >
-              Google AI Studio
-            </a>{" "}
-            (ou outro chat com PDF).
+              Gemini no Google AI Studio
+            </a>
+            .
           </li>
           <li>Anexe o PDF do edital.</li>
-          <li>Cole o prompt abaixo e envie.</li>
+          <li>Cole o prompt curto (ou baixe o .txt) e envie.</li>
           <li>Copie o JSON da resposta e cole aqui → Importar.</li>
         </ol>
       </div>
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-zinc-800">Prompt para copiar</p>
-          <button
-            type="button"
-            onClick={copyPrompt}
-            className="rounded-md border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50"
-          >
-            {copied ? "Copiado!" : "Copiar prompt"}
-          </button>
+          <p className="text-sm font-medium text-zinc-800">Prompt curto</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={copyPrompt}
+              className="rounded-md border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50"
+            >
+              {copied ? "Copiado!" : "Copiar"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                downloadTxt(TRIAGEM_PROMPT_FILENAME, TRIAGEM_STUDIO_PROMPT)
+              }
+              className="rounded-md border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50"
+            >
+              Baixar .txt
+            </button>
+          </div>
         </div>
-        <pre className="max-h-48 overflow-auto rounded-lg border border-zinc-200 bg-white p-3 text-xs leading-relaxed text-zinc-700 whitespace-pre-wrap">
+        <pre className="max-h-36 overflow-auto rounded-lg border border-zinc-200 bg-white p-3 text-xs leading-relaxed text-zinc-700 whitespace-pre-wrap">
           {TRIAGEM_STUDIO_PROMPT}
         </pre>
         <details className="text-sm text-zinc-600">
@@ -128,7 +155,7 @@ export function EditalJsonImportForm() {
             required
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
-            rows={10}
+            rows={8}
             placeholder='{ "banca": "...", "titulo": "...", "cargos": [ ... ] }'
             className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-800"
           />
@@ -153,7 +180,27 @@ export function EditalJsonImportForm() {
           />
         </label>
         {erro && <p className="text-sm text-red-600">{erro}</p>}
-        {okMsg && <p className="text-sm text-emerald-700">{okMsg}</p>}
+        {okMsg && (
+          <div className="space-y-2">
+            <p className="text-sm text-emerald-700">{okMsg}</p>
+            <div className="flex flex-wrap gap-2">
+              {novoId ? (
+                <a
+                  href={`#edital-${novoId}`}
+                  className="rounded-lg border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50"
+                >
+                  Ir ao cargo
+                </a>
+              ) : null}
+              <Link
+                href="/"
+                className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+              >
+                Ver panorama de estudos
+              </Link>
+            </div>
+          </div>
+        )}
         <button
           type="submit"
           disabled={pending || !jsonText.trim()}
