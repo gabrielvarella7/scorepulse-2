@@ -35,7 +35,8 @@ export function EditalUploadForm() {
     >
       <h2 className="font-semibold text-zinc-900">Enviar edital (PDF)</h2>
       <p className="text-sm text-zinc-500">
-        Stub: extrai texto com pdf-parse e roda triagem LLM mock.
+        O PDF é enviado ao Gemini ({`gemini-2.5-flash`}) para triagem: banca,
+        cargos e matérias com peso. Depois escolha o cargo para montar a árvore.
       </p>
       <input
         type="file"
@@ -56,7 +57,7 @@ export function EditalUploadForm() {
         disabled={pending}
         className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
       >
-        {pending ? "Processando…" : "Enviar edital"}
+        {pending ? "Triagem com Gemini…" : "Enviar edital"}
       </button>
     </form>
   );

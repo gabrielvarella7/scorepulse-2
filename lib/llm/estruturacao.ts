@@ -1,35 +1,91 @@
-import type { EstruturacaoResult } from "./schemas";
-import { EstruturacaoResultSchema } from "./schemas";
+import { generateObject } from "ai";
+import { getGeminiModel, pdfFilePart } from "./gemini";
+import {
+  EstruturacaoResultSchema,
+  type EstruturacaoResult,
+} from "./schemas";
+
+export type MateriaTriagemInput = {
+  nome: string;
+  peso: number;
+  qtdQuestoes?: number | null;
+};
 
 /**
- * Stub: estruturação Matéria → Tópico → Assunto para o cargo escolhido.
+ * Etapa 2 — Estruturação: com o cargo escolhido, monta a árvore
+ * Matéria → Tópico → Assunto a partir do PDF (bytes) + contexto da triagem.
  */
-export async function estruturarCargo(
-  _cargoNome: string,
-  materiasTriagem: { nome: string; peso: number }[],
-): Promise<EstruturacaoResult> {
-  const mock: EstruturacaoResult = {
-    materias: materiasTriagem.map((m) => ({
-      nome: m.nome,
-      peso: m.peso,
-      topicos: [
-        {
-          nome: `Fundamentos de ${m.nome}`,
-          assuntos: [
-            { nome: "Conceitos básicos", altaIncidencia: true },
-            { nome: "Aplicações práticas", altaIncidencia: false },
-          ],
-        },
-        {
-          nome: `Temas avançados de ${m.nome}`,
-          assuntos: [
-            { nome: "Casos especiais", altaIncidencia: true },
-            { nome: "Jurisprudência / atualidades", altaIncidencia: false },
-          ],
-        },
-      ],
+export async function estruturarCargoPdf(params: {
+  pdfBytes: Uint8Array | Buffer;
+  arquivoNome?: string;
+  cargoNome: string;
+  nivel: "MEDIO" | "SUPERIOR";
+  banca?: string | null;
+  materiasTriagem: MateriaTriagemInput[];
+}): Promise<EstruturacaoResult> {
+  const model = getGeminiModel();
+  const materiasJson = JSON.stringify(params.materiasTriagem, null, 2);
+
+  const prompt = `Você é especialista em concursos públicos brasileiros e em conteúdo programático.
+Com base no PDF do edital anexo, estruture a árvore de estudos do cargo selecionado.
+
+Cargo: ${params.cargoNome}
+Nível: ${params.nivel}
+Banca: ${params.banca ?? "não informada"}
+
+Matérias já identificadas na triagem (preserve nomes e pesos quando fizer sentido):
+${materiasJson}
+
+Regras:
+- Hierarquia obrigatória: Matéria → Tópico → Assunto.
+- Expanda tópicos genéricos do edital (ex.: "Noções de Direito Administrativo", "Língua Portuguesa") em tópicos e assuntos concretos e praticáveis.
+- Cada tópico deve ter vários assuntos específicos (não deixe só "conceitos gerais").
+- Marque altaIncidencia=true nos assuntos que costumam cair com frequência em provas da banca/nível informados.
+- Use as matérias da triagem como base; pode refinar nomes se o edital for mais preciso, mas não invente matérias fora do edital.
+- Mantenha o peso de cada matéria alinhado à triagem.
+- Responda apenas com o objeto JSON do schema.`;
+
+  const { object } = await generateObject({
+    model,
+    schema: EstruturacaoResultSchema,
+    schemaName: "EstruturaEditalCargo",
+    schemaDescription:
+      "Árvore Matéria → Tópico → Assunto com altaIncidencia por assunto",
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: prompt },
+          pdfFilePart(params.pdfBytes, params.arquivoNome ?? "edital.pdf"),
+        ],
+      },
+    ],
+  });
+
+  const parsed = EstruturacaoResultSchema.parse(object);
+  if (!parsed.materias.length) {
+    throw new Error(
+      "A estruturação não retornou matérias. Tente novamente ou escolha outro cargo.",
+    );
+  }
+
+  // Garante pesos da triagem quando o modelo omitir/alterar indevidamente
+  const pesoPorNome = new Map(
+    params.materiasTriagem.map((m) => [m.nome.toLowerCase(), m.peso]),
+  );
+  return {
+    materias: parsed.materias.map((m) => ({
+      ...m,
+      peso:
+        pesoPorNome.get(m.nome.toLowerCase()) ??
+        (Number.isFinite(m.peso) ? m.peso : 1),
+      topicos: m.topicos.map((t) => ({
+        ...t,
+        assuntos: t.assuntos.map((a) => ({
+          ...a,
+          altaIncidencia: Boolean(a.altaIncidencia),
+        })),
+      })),
     })),
   };
-
-  return EstruturacaoResultSchema.parse(mock);
 }
