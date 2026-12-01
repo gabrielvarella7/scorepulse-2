@@ -1,25 +1,40 @@
-import { CargoSelect } from "@/components/CargoSelect";
-import { EditalJsonImportForm } from "@/components/EditalJsonImportForm";
+import Link from "next/link";
 import { isEditalDemo } from "@/lib/editais/demo";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{
-  novo?: string;
-}>;
+function formatDate(d: Date) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(d);
+}
 
-export default async function EditaisPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
-  const params = await searchParams;
-  const novoId = typeof params.novo === "string" ? params.novo : null;
+function statusLabel(status: string) {
+  switch (status) {
+    case "triagem":
+      return "Triagem";
+    case "cargo_selecionado":
+      return "Cargo selecionado";
+    case "estruturado":
+      return "Estruturado";
+    default:
+      return status;
+  }
+}
 
+export default async function EditaisPage() {
   const editais = await prisma.edital.findMany({
     orderBy: { createdAt: "desc" },
-    include: { cargos: { orderBy: { nome: "asc" } } },
+    include: {
+      cargos: {
+        orderBy: { nome: "asc" },
+        include: {
+          _count: { select: { materias: true } },
+        },
+      },
+    },
   });
 
   const reais = editais.filter((e) => !isEditalDemo(e));
@@ -32,73 +47,99 @@ export default async function EditaisPage({
           Editais
         </h1>
         <p className="mt-2 text-zinc-600">
-          Baixar .txt do prompt →{" "}
-          <a
-            href="https://gemini.google.com/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-sky-800 underline underline-offset-2"
-          >
-            Gemini
-          </a>{" "}
-          + PDF → Gemini produz/baixa um .txt → Anexar/colar .txt aqui →
-          confirmar cargo.
+          Resumo de cada edital importado.{" "}
+          <Link href="/" className="font-medium text-sky-700 hover:underline">
+            Novo edital
+          </Link>
         </p>
       </section>
 
-      <EditalJsonImportForm />
-
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Meus editais</h2>
-        <p className="text-sm text-zinc-500">
-          Cargos da triagem — confirme só o cargo deste edital.
-        </p>
         {reais.length === 0 ? (
           <p className="text-zinc-600">
-            Nenhum edital ainda. Use o tutorial Baixar .txt / Anexar/colar .txt
-            acima; o seed de demonstração fica separado mais abaixo.
+            Nenhum edital ainda. Importe em{" "}
+            <Link href="/" className="text-sky-700 hover:underline">
+              Novo edital
+            </Link>
+            .
           </p>
         ) : (
           <ul className="space-y-4">
             {reais.map((e) => {
-              const isNovo = novoId === e.id;
+              const selecionado = e.cargos.find((c) => c.selecionado);
+              const nMaterias = selecionado?._count.materias ?? 0;
               return (
                 <li
                   key={e.id}
-                  id={`edital-${e.id}`}
-                  className={
-                    isNovo
-                      ? "rounded-xl border-2 border-sky-500 bg-sky-50/40 p-4 scroll-mt-24"
-                      : "rounded-xl border border-zinc-200 bg-white p-4"
-                  }
+                  className="rounded-xl border border-zinc-200 bg-white p-4"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      {isNovo ? (
-                        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-sky-700">
-                          Triagem pronta — confirme o cargo deste edital
-                        </p>
-                      ) : null}
-                      <h3 className="font-semibold text-zinc-900">{e.titulo}</h3>
-                      <p className="text-sm text-zinc-500">
-                        {e.banca ?? "Banca n/d"} · {e.arquivoNome} · status:{" "}
-                        {e.status}
+                      <h2 className="text-lg font-semibold text-zinc-900">
+                        {e.titulo}
+                      </h2>
+                      <p className="mt-1 text-sm text-zinc-500">
+                        {e.banca ?? "Banca n/d"} · {statusLabel(e.status)} ·{" "}
+                        {formatDate(e.createdAt)}
                       </p>
                     </div>
+                    {selecionado && nMaterias > 0 ? (
+                      <Link
+                        href={`/arvore?editalId=${e.id}&cargoId=${selecionado.id}`}
+                        className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800"
+                      >
+                        Conteúdo Programático
+                      </Link>
+                    ) : (
+                      <Link
+                        href={`/?novo=${e.id}`}
+                        className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:border-sky-600 hover:text-sky-800"
+                      >
+                        Continuar
+                      </Link>
+                    )}
                   </div>
-                  {e.cargos.length > 0 ? (
-                    <div className="mt-4 border-t border-zinc-100 pt-3">
-                      <CargoSelect
-                        editalId={e.id}
-                        cargos={e.cargos}
-                        banca={e.banca}
-                      />
+                  <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+                    <div>
+                      <dt className="text-zinc-500">Arquivo</dt>
+                      <dd className="font-medium text-zinc-800">
+                        {e.arquivoNome}
+                      </dd>
                     </div>
-                  ) : (
-                    <p className="mt-3 text-sm text-amber-700">
-                      Nenhum cargo na triagem.
-                    </p>
-                  )}
+                    <div>
+                      <dt className="text-zinc-500">Cargos</dt>
+                      <dd className="font-medium text-zinc-800">
+                        {e.cargos.length}
+                        {selecionado ? ` · ${selecionado.nome}` : ""}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-zinc-500">Nível</dt>
+                      <dd className="font-medium text-zinc-800">
+                        {selecionado
+                          ? selecionado.nivel === "SUPERIOR"
+                            ? "Superior"
+                            : "Médio"
+                          : "—"}
+                      </dd>
+                    </div>
+                  </dl>
+                  {e.cargos.length > 0 ? (
+                    <ul className="mt-3 flex flex-wrap gap-2 text-xs text-zinc-600">
+                      {e.cargos.map((c) => (
+                        <li
+                          key={c.id}
+                          className={
+                            c.selecionado
+                              ? "rounded-full bg-sky-100 px-2.5 py-1 text-sky-900"
+                              : "rounded-full bg-zinc-100 px-2.5 py-1"
+                          }
+                        >
+                          {c.nome}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               );
             })}
@@ -113,33 +154,26 @@ export default async function EditaisPage({
               Demonstração (seed)
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Dados fictícios do{" "}
-              <code className="text-xs">npx prisma db seed</code> (Analista /
-              Técnico Administrativo). Não use estes cargos para um edital novo.
+              Dados fictícios locais — não misturar com editais reais.
             </p>
           </div>
           <ul className="space-y-3">
-            {demos.map((e) => (
-              <li
-                key={e.id}
-                className="rounded-lg border border-zinc-200 bg-white p-3 opacity-90"
-              >
-                <h3 className="font-medium text-zinc-800">{e.titulo}</h3>
-                <p className="text-sm text-zinc-500">
-                  {e.banca ?? "Banca n/d"} · {e.arquivoNome} · status: {e.status}
-                </p>
-                {e.cargos.length > 0 ? (
-                  <ul className="mt-2 list-inside list-disc text-sm text-zinc-600">
-                    {e.cargos.map((c) => (
-                      <li key={c.id}>
-                        {c.nome} (
-                        {c.nivel === "SUPERIOR" ? "Superior" : "Médio"})
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            ))}
+            {demos.map((e) => {
+              const selecionado = e.cargos.find((c) => c.selecionado);
+              return (
+                <li
+                  key={e.id}
+                  className="rounded-lg border border-zinc-200 bg-white p-3 opacity-90"
+                >
+                  <h3 className="font-medium text-zinc-800">{e.titulo}</h3>
+                  <p className="text-sm text-zinc-500">
+                    {e.banca ?? "Banca n/d"} · {statusLabel(e.status)} ·{" "}
+                    {e.cargos.length} cargo{e.cargos.length === 1 ? "" : "s"}
+                    {selecionado ? ` · ${selecionado.nome}` : ""}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}

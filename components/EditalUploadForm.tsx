@@ -64,7 +64,7 @@ export function EditalUploadForm({
         `${titulo}: triagem ok (${nCargos} cargo${nCargos === 1 ? "" : "s"}). Confirme abaixo — não use o bloco de demonstração (seed).`,
       );
       const id = typeof json.id === "string" ? json.id : null;
-      router.replace(id ? `/editais?novo=${id}` : "/editais");
+      router.replace(id ? `/?novo=${id}` : "/");
       router.refresh();
       if (id) {
         queueMicrotask(() => {

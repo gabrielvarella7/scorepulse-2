@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 const links = [
-  { href: "/", label: "Início" },
+  { href: "/", label: "Novo edital" },
   { href: "/editais", label: "Editais" },
-  { href: "/arvore", label: "Árvore" },
+  { href: "/arvore", label: "Conteúdo Programático" },
   { href: "/questoes", label: "Questões" },
 ];
 

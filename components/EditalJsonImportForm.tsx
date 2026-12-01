@@ -77,9 +77,9 @@ export function EditalJsonImportForm() {
       const id = typeof body.id === "string" ? body.id : null;
       setNovoId(id);
       setOkMsg(
-        `${body.titulo}: importado (${n} cargo${n === 1 ? "" : "s"}). Confirme o cargo abaixo ou veja o panorama.`,
+        `${body.titulo}: importado (${n} cargo${n === 1 ? "" : "s"}). Confirme o cargo abaixo.`,
       );
-      router.replace(id ? `/editais?novo=${id}` : "/editais");
+      router.replace(id ? `/?novo=${id}` : "/");
       router.refresh();
       if (id) {
         queueMicrotask(() => {
@@ -211,10 +211,10 @@ export function EditalJsonImportForm() {
                 </a>
               ) : null}
               <Link
-                href="/"
+                href="/editais"
                 className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
               >
-                Ver panorama de estudos
+                Ver editais
               </Link>
             </div>
           </div>
