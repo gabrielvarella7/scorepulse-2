@@ -18,6 +18,12 @@ export function getGeminiModel() {
   return google(modelId);
 }
 
+/** Mensagem amigável quando o AI SDK reporta chave inválida. */
+export function isInvalidGeminiApiKeyError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /API key not valid|API_KEY_INVALID/i.test(msg);
+}
+
 /** Parte de arquivo PDF para mensagens multimodais do AI SDK. */
 export function pdfFilePart(pdfBytes: Uint8Array | Buffer, filename = "edital.pdf") {
   return {

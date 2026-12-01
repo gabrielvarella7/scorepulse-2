@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { NivelEscolaridade } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { extrairTextoPdfOpcional } from "@/lib/llm/pdf";
+import { isInvalidGeminiApiKeyError } from "@/lib/llm/gemini";
 import { triarEditalPdf } from "@/lib/llm/triagem";
 
 export const runtime = "nodejs";
@@ -91,9 +92,11 @@ export async function POST(request: Request) {
     return NextResponse.json(edital, { status: 201 });
   } catch (err) {
     console.error(err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erro no upload" },
-      { status: 500 },
-    );
+    const message = isInvalidGeminiApiKeyError(err)
+      ? "API key not valid. Please pass a valid API key. (GOOGLE_GENERATIVE_AI_API_KEY — gere em AI Studio, atualize o .env e reinicie npm run dev)"
+      : err instanceof Error
+        ? err.message
+        : "Erro no upload";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
