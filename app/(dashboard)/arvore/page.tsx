@@ -4,27 +4,62 @@ import { formatPercent, taxaAcerto } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
-export default async function ArvorePage() {
-  const cargo = await prisma.cargo.findFirst({
-    where: { selecionado: true },
-    include: {
-      edital: true,
-      materias: {
-        orderBy: { ordem: "asc" },
+type SearchParams = Promise<{
+  editalId?: string;
+  cargoId?: string;
+}>;
+
+export default async function ArvorePage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const params = await searchParams;
+
+  const cargo = params.cargoId
+    ? await prisma.cargo.findUnique({
+        where: { id: params.cargoId },
         include: {
-          topicos: {
+          edital: true,
+          materias: {
             orderBy: { ordem: "asc" },
             include: {
-              assuntos: {
+              topicos: {
                 orderBy: { ordem: "asc" },
-                include: { blocos: true },
+                include: {
+                  assuntos: {
+                    orderBy: { ordem: "asc" },
+                    include: { blocos: true },
+                  },
+                },
               },
             },
           },
         },
-      },
-    },
-  });
+      })
+    : await prisma.cargo.findFirst({
+        where: {
+          selecionado: true,
+          ...(params.editalId ? { editalId: params.editalId } : {}),
+        },
+        include: {
+          edital: true,
+          materias: {
+            orderBy: { ordem: "asc" },
+            include: {
+              topicos: {
+                orderBy: { ordem: "asc" },
+                include: {
+                  assuntos: {
+                    orderBy: { ordem: "asc" },
+                    include: { blocos: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
 
   if (!cargo) {
     return (
@@ -35,7 +70,7 @@ export default async function ArvorePage() {
           <Link href="/editais" className="text-sky-700 hover:underline">
             Vá em Editais
           </Link>{" "}
-          e escolha um cargo (ou rode o seed).
+          , envie um PDF e confirme um cargo (ou rode o seed).
         </p>
       </div>
     );
@@ -49,6 +84,7 @@ export default async function ArvorePage() {
         </h1>
         <p className="mt-2 text-zinc-600">
           {cargo.edital.titulo} · {cargo.nome}
+          {cargo.edital.banca ? ` · ${cargo.edital.banca}` : ""}
         </p>
       </section>
 

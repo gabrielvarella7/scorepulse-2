@@ -32,6 +32,11 @@ export function CargoSelect({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Falha ao selecionar cargo");
+      const dest =
+        typeof json.redirectTo === "string"
+          ? json.redirectTo
+          : `/arvore?editalId=${editalId}&cargoId=${cargoId}`;
+      router.push(dest);
       router.refresh();
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro");
@@ -42,7 +47,9 @@ export function CargoSelect({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-zinc-700">Selecionar cargo</p>
+      <p className="text-sm font-medium text-zinc-700">
+        Confirmar cargo (etapa 2 — estruturação da árvore)
+      </p>
       <ul className="space-y-2">
         {cargos.map((c) => (
           <li key={c.id} className="flex items-center justify-between gap-2">
@@ -57,11 +64,11 @@ export function CargoSelect({
             </span>
             <button
               type="button"
-              disabled={!!pending || c.selecionado}
+              disabled={!!pending}
               onClick={() => selecionar(c.id)}
               className="rounded-md border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50 disabled:opacity-50"
             >
-              {pending === c.id ? "…" : "Escolher"}
+              {pending === c.id ? "Estruturando…" : "Confirmar"}
             </button>
           </li>
         ))}

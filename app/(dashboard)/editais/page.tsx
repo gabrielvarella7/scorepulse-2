@@ -17,7 +17,8 @@ export default async function EditaisPage() {
           Editais
         </h1>
         <p className="mt-2 text-zinc-600">
-          Envie o PDF, escolha o cargo e estruture a árvore de estudos.
+          Envie o PDF ao Gemini para triagem, confirme o cargo e gere a árvore
+          Matéria → Tópico → Assunto.
         </p>
       </section>
 

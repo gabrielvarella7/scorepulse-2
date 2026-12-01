@@ -1,10 +1,13 @@
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { extrairTextoPdf } from "@/lib/llm/pdf";
-import { triarEdital } from "@/lib/llm/triagem";
 import { NivelEscolaridade } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { extrairTextoPdfOpcional } from "@/lib/llm/pdf";
+import { triarEditalPdf } from "@/lib/llm/triagem";
+
+export const runtime = "nodejs";
+export const maxDuration = 120;
 
 export async function GET() {
   const editais = await prisma.edital.findMany({
@@ -27,15 +30,31 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      arquivo.type &&
+      arquivo.type !== "application/pdf" &&
+      !arquivo.name.toLowerCase().endsWith(".pdf")
+    ) {
+      return NextResponse.json(
+        { error: "Envie um arquivo PDF (.pdf)" },
+        { status: 400 },
+      );
+    }
+
     const bytes = Buffer.from(await arquivo.arrayBuffer());
+    if (bytes.length === 0) {
+      return NextResponse.json({ error: "PDF vazio" }, { status: 400 });
+    }
+
     const uploadsDir = path.join(process.cwd(), "uploads");
     await mkdir(uploadsDir, { recursive: true });
     const safeName = arquivo.name.replace(/[^\w.\-]+/g, "_");
     const arquivoPath = path.join(uploadsDir, `${Date.now()}-${safeName}`);
     await writeFile(arquivoPath, bytes);
 
-    const texto = await extrairTextoPdf(bytes, arquivo.name);
-    const triagem = await triarEdital(texto);
+    // Caminho primário: PDF bytes → Gemini (não pdf-parse)
+    const triagem = await triarEditalPdf(bytes, arquivo.name);
+    const textoExtraido = await extrairTextoPdfOpcional(bytes, arquivo.name);
 
     const edital = await prisma.edital.create({
       data: {
@@ -46,7 +65,7 @@ export async function POST(request: Request) {
         banca: triagem.banca ?? null,
         arquivoNome: arquivo.name,
         arquivoPath,
-        textoExtraido: texto,
+        textoExtraido,
         status: "triagem",
         cargos: {
           create: triagem.cargos.map((c) => ({
@@ -58,8 +77,8 @@ export async function POST(request: Request) {
             materias: {
               create: c.materias.map((m, i) => ({
                 nome: m.nome,
-                peso: m.peso,
-                qtdQuestoes: m.qtdQuestoes,
+                peso: m.peso ?? 1,
+                qtdQuestoes: m.qtdQuestoes ?? null,
                 ordem: i,
               })),
             },
