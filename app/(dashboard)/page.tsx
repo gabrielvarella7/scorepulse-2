@@ -30,7 +30,7 @@ export default async function NovoEditalPage({
           Nova prova
         </h1>
         <p className="mt-2 text-zinc-600">
-          Baixar .txt do prompt →{" "}
+          Baixe o PDF da banca, anexe no{" "}
           <a
             href="https://gemini.google.com/"
             target="_blank"
@@ -38,9 +38,8 @@ export default async function NovoEditalPage({
             className="font-medium text-sky-800 underline underline-offset-2"
           >
             Gemini
-          </a>{" "}
-          + PDF → Gemini produz/baixa um .txt → Anexar/colar .txt aqui →
-          confirmar cargo.
+          </a>
+          , cole o código, e depois cole a resposta aqui.
         </p>
       </section>
 
