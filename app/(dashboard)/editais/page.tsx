@@ -37,7 +37,7 @@ export default async function EditaisPage({
         <p className="mt-2 text-zinc-600">
           Fluxo principal: prompt curto no{" "}
           <a
-            href="https://aistudio.google.com/prompts/new_chat"
+            href="https://gemini.google.com/"
             target="_blank"
             rel="noreferrer"
             className="font-medium text-sky-800 underline underline-offset-2"

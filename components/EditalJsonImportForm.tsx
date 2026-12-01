@@ -100,7 +100,7 @@ export function EditalJsonImportForm() {
               rel="noreferrer"
               className="font-medium text-sky-800 underline underline-offset-2"
             >
-              Gemini no Google AI Studio
+              Gemini
             </a>
             .
           </li>

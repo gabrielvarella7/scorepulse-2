@@ -176,7 +176,7 @@ Banca: ${banca ?? "não informada"}`;
               rel="noreferrer"
               className="font-medium text-sky-800 underline underline-offset-2"
             >
-              Gemini (AI Studio)
+              Gemini
             </a>
             , anexe o PDF, use o prompt curto (pouca alta incidência) e cole o
             JSON aqui.

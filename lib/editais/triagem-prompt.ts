@@ -31,5 +31,5 @@ Regras: Matéria→Tópico→Assunto concretos; use matérias da triagem; NÃO m
 export const TRIAGEM_PROMPT_FILENAME = "scorepulse-prompt-triagem.txt";
 export const ESTRUTURA_PROMPT_FILENAME = "scorepulse-prompt-estrutura.txt";
 
-export const GEMINI_STUDIO_URL =
-  "https://aistudio.google.com/prompts/new_chat";
+/** Primary chat for Gabriel — gemini.google.com (not AI Studio). */
+export const GEMINI_STUDIO_URL = "https://gemini.google.com/";
