@@ -7,7 +7,7 @@ Gestão de estudos para concursos: upload de edital (PDF), triagem/estruturaçã
 - Next.js 15 (App Router) + TypeScript + Tailwind CSS
 - Prisma + SQLite (dev)
 - Zod (schemas alinhados ao Prisma)
-- Vercel AI SDK + `@ai-sdk/google` (`gemini-2.5-flash`)
+- Vercel AI SDK + `@ai-sdk/google` (`gemini-3.8-flash`)
 - PDF: bytes enviados **diretamente** ao Gemini (inline / File API) — `pdf-parse` só como fallback opcional de metadados
 
 ## Fluxo de edital (2 etapas Gemini)
@@ -42,11 +42,11 @@ Copie `.env.example` para `.env`:
 ```
 DATABASE_URL="file:./dev.db"
 GOOGLE_GENERATIVE_AI_API_KEY=sua_chave_aqui
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 - `GOOGLE_GENERATIVE_AI_API_KEY` — obrigatória para upload/triagem/estruturação reais.
-- `GEMINI_MODEL` — padrão `gemini-2.5-flash`.
+- `GEMINI_MODEL` — padrão `gemini-3.8-flash`.
 
 ## Como testar com um PDF de edital
 

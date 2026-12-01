@@ -72,7 +72,7 @@ export function EditalUploadForm() {
     >
       <h2 className="font-semibold text-zinc-900">Enviar edital (PDF)</h2>
       <p className="text-sm text-zinc-500">
-        O PDF é enviado ao Gemini ({`gemini-2.5-flash`}) para triagem: banca,
+        O PDF é enviado ao Gemini ({`gemini-3.8-flash`}) para triagem: banca,
         cargos e matérias com peso. Depois escolha o cargo{" "}
         <span className="font-medium text-zinc-700">deste edital</span> para
         montar a árvore.
