@@ -9,6 +9,7 @@ import {
   missingLlmKeyHint,
 } from "@/lib/llm/provider";
 import { triarEditalPdf } from "@/lib/llm/triagem";
+import { getUploadsDir } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "PDF vazio" }, { status: 400 });
     }
 
-    const uploadsDir = path.join(process.cwd(), "uploads");
+    const uploadsDir = getUploadsDir();
     await mkdir(uploadsDir, { recursive: true });
     const safeName = arquivo.name.replace(/[^\w.\-]+/g, "_");
     const arquivoPath = path.join(uploadsDir, `${Date.now()}-${safeName}`);

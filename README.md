@@ -5,7 +5,7 @@ Gestão de estudos para concursos: triagem via **tutorial Gemini + colar/upload 
 ## Stack
 
 - Next.js 15 (App Router) + TypeScript + Tailwind CSS
-- Prisma + SQLite (dev)
+- Prisma + PostgreSQL (local e Cursor hosting via `cursor-app.json`)
 - Zod (schemas alinhados ao Prisma)
 - Vercel AI SDK + `@ai-sdk/google` (`gemini-3.8-flash` padrão) — OpenAI opcional via `LLM_PROVIDER=openai`
 - PDF helpers no backend (`pdf-parse` / bytes) para rotas LLM internas; UI de editais usa fluxo .txt
@@ -21,9 +21,10 @@ Os prompts exigem resposta como arquivo `.txt` baixável (sem markdown/prosa no 
 
 ```bash
 cp .env.example .env
-# preencha GOOGLE_GENERATIVE_AI_API_KEY (LLM_PROVIDER=gemini por padrão)
+# DATABASE_URL Postgres local; GOOGLE_GENERATIVE_AI_API_KEY só para rotas PDF/LLM
+# (o fluxo tutorial colar/upload .txt não exige chave)
 npm install
-npx prisma migrate dev
+npx prisma migrate deploy
 npm run dev
 ```
 
@@ -40,7 +41,7 @@ Abra [http://localhost:3000](http://localhost:3000).
 Copie `.env.example` para `.env`:
 
 ```
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://USER:PASS@127.0.0.1:5432/scorepulse?schema=public"
 LLM_PROVIDER=gemini
 GOOGLE_GENERATIVE_AI_API_KEY=sua_chave_aqui
 GEMINI_MODEL=gemini-3.8-flash
@@ -50,6 +51,8 @@ LLM_PDF_MODE=auto
 # OPENAI_API_KEY=...
 # OPENAI_MODEL=gpt-4.1
 ```
+
+No Cursor hosting, `DATABASE_URL` é injetada automaticamente (Postgres do app). Uploads vão para `/tmp` em produção.
 
 - `LLM_PROVIDER` — `gemini` (padrão) ou `openai`.
 - `GOOGLE_GENERATIVE_AI_API_KEY` — obrigatória com provider Gemini (AI Studio). Aceita chaves `AIza…` e as mais novas `AQ.A…`.

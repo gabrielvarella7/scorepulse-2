@@ -7,6 +7,7 @@ import {
   persistTriagemEdital,
   unwrapJsonText,
 } from "@/lib/editais/persist-triagem";
+import { getUploadsDir } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
     let arquivoNome = "import-json.json";
     let arquivoPath = "uploads/import-json.json";
     if (arquivo) {
-      const uploadsDir = path.join(process.cwd(), "uploads");
+      const uploadsDir = getUploadsDir();
       await mkdir(uploadsDir, { recursive: true });
       const safeName = arquivo.name.replace(/[^\w.\-]+/g, "_");
       arquivoNome = arquivo.name;
