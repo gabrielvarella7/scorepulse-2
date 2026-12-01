@@ -8,7 +8,7 @@ export default function ConteudoProgramaticoPage() {
           Conteúdo Programático
         </h1>
         <p className="mt-2 text-zinc-600">
-          Esta área está limpa. O conteúdo do edital aparece aqui depois da
+          Esta área está limpa. O conteúdo da prova aparece aqui depois da
           estruturação.
         </p>
       </section>

@@ -27,7 +27,7 @@ export default async function NovoEditalPage({
     <div className="space-y-8">
       <section>
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
-          Novo edital
+          Nova prova
         </h1>
         <p className="mt-2 text-zinc-600">
           Baixar .txt do prompt →{" "}
@@ -53,7 +53,7 @@ export default async function NovoEditalPage({
         >
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-sky-700">
-              Triagem pronta — confirme o cargo deste edital
+              Triagem pronta — confirme o cargo desta prova
             </p>
             <h2 className="font-semibold text-zinc-900">{novoEdital.titulo}</h2>
             <p className="text-sm text-zinc-500">

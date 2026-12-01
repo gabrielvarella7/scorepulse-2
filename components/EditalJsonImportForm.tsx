@@ -194,7 +194,7 @@ export function EditalJsonImportForm() {
           type="text"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
-          placeholder="Título do edital (opcional)"
+          placeholder="Título da prova (opcional)"
           className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
         />
         {erro && <p className="text-sm text-red-600">{erro}</p>}
@@ -214,7 +214,7 @@ export function EditalJsonImportForm() {
                 href="/editais"
                 className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
               >
-                Ver editais
+                Ver provas
               </Link>
             </div>
           </div>

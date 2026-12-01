@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ExcluirEditalButton } from "@/components/ExcluirEditalButton";
 import { isEditalDemo } from "@/lib/editais/demo";
 import { prisma } from "@/lib/prisma";
 
@@ -44,12 +45,12 @@ export default async function EditaisPage() {
     <div className="space-y-8">
       <section>
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
-          Editais
+          Provas
         </h1>
         <p className="mt-2 text-zinc-600">
-          Resumo de cada edital importado.{" "}
+          Resumo de cada prova importada.{" "}
           <Link href="/" className="font-medium text-sky-700 hover:underline">
-            Novo edital
+            Nova prova
           </Link>
         </p>
       </section>
@@ -57,9 +58,9 @@ export default async function EditaisPage() {
       <section className="space-y-4">
         {reais.length === 0 ? (
           <p className="text-zinc-600">
-            Nenhum edital ainda. Importe em{" "}
+            Nenhuma prova ainda. Importe em{" "}
             <Link href="/" className="text-sky-700 hover:underline">
-              Novo edital
+              Nova prova
             </Link>
             .
           </p>
@@ -83,21 +84,24 @@ export default async function EditaisPage() {
                         {formatDate(e.createdAt)}
                       </p>
                     </div>
-                    {selecionado && nMaterias > 0 ? (
-                      <Link
-                        href={`/arvore?editalId=${e.id}&cargoId=${selecionado.id}`}
-                        className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800"
-                      >
-                        Conteúdo Programático
-                      </Link>
-                    ) : (
-                      <Link
-                        href={`/?novo=${e.id}`}
-                        className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:border-sky-600 hover:text-sky-800"
-                      >
-                        Continuar
-                      </Link>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selecionado && nMaterias > 0 ? (
+                        <Link
+                          href={`/arvore?editalId=${e.id}&cargoId=${selecionado.id}`}
+                          className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800"
+                        >
+                          Conteúdo Programático
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/?novo=${e.id}`}
+                          className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:border-sky-600 hover:text-sky-800"
+                        >
+                          Continuar
+                        </Link>
+                      )}
+                      <ExcluirEditalButton editalId={e.id} titulo={e.titulo} />
+                    </div>
                   </div>
                   <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
                     <div>
@@ -154,7 +158,7 @@ export default async function EditaisPage() {
               Demonstração (seed)
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Dados fictícios locais — não misturar com editais reais.
+              Dados fictícios locais — não misturar com provas reais.
             </p>
           </div>
           <ul className="space-y-3">
@@ -165,12 +169,18 @@ export default async function EditaisPage() {
                   key={e.id}
                   className="rounded-lg border border-zinc-200 bg-white p-3 opacity-90"
                 >
-                  <h3 className="font-medium text-zinc-800">{e.titulo}</h3>
-                  <p className="text-sm text-zinc-500">
-                    {e.banca ?? "Banca n/d"} · {statusLabel(e.status)} ·{" "}
-                    {e.cargos.length} cargo{e.cargos.length === 1 ? "" : "s"}
-                    {selecionado ? ` · ${selecionado.nome}` : ""}
-                  </p>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-medium text-zinc-800">{e.titulo}</h3>
+                      <p className="text-sm text-zinc-500">
+                        {e.banca ?? "Banca n/d"} · {statusLabel(e.status)} ·{" "}
+                        {e.cargos.length} cargo
+                        {e.cargos.length === 1 ? "" : "s"}
+                        {selecionado ? ` · ${selecionado.nome}` : ""}
+                      </p>
+                    </div>
+                    <ExcluirEditalButton editalId={e.id} titulo={e.titulo} />
+                  </div>
                 </li>
               );
             })}
