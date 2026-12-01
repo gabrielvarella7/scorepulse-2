@@ -1,0 +1,167 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  TRIAGEM_JSON_EXAMPLE,
+  TRIAGEM_STUDIO_PROMPT,
+} from "@/lib/editais/triagem-prompt";
+
+export function EditalJsonImportForm() {
+  const router = useRouter();
+  const [jsonText, setJsonText] = useState("");
+  const [titulo, setTitulo] = useState("");
+  const [pending, setPending] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(TRIAGEM_STUDIO_PROMPT);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setErro("Não foi possível copiar. Selecione o texto do prompt manualmente.");
+    }
+  }
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErro(null);
+    setOkMsg(null);
+    setPending(true);
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    data.set("json", jsonText);
+
+    try {
+      const res = await fetch("/api/editais/from-json", {
+        method: "POST",
+        body: data,
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Falha ao importar JSON");
+      form.reset();
+      setJsonText("");
+      setTitulo("");
+      const n = Array.isArray(body.cargos) ? body.cargos.length : 0;
+      setOkMsg(
+        `${body.titulo}: importado (${n} cargo${n === 1 ? "" : "s"}). Confirme o cargo abaixo.`,
+      );
+      const id = typeof body.id === "string" ? body.id : null;
+      router.replace(id ? `/editais?novo=${id}` : "/editais");
+      router.refresh();
+      if (id) {
+        queueMicrotask(() => {
+          document
+            .getElementById(`edital-${id}`)
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro desconhecido");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border border-sky-200 bg-sky-50/40 p-4">
+      <div>
+        <p className="text-xs font-medium uppercase tracking-wide text-sky-800">
+          Fluxo principal (sem API)
+        </p>
+        <h2 className="mt-1 text-lg font-semibold text-zinc-900">
+          Tutorial: colar JSON da triagem
+        </h2>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-zinc-600">
+          <li>
+            Abra o{" "}
+            <a
+              href="https://aistudio.google.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="text-sky-800 underline underline-offset-2"
+            >
+              Google AI Studio
+            </a>{" "}
+            (ou outro chat com PDF).
+          </li>
+          <li>Anexe o PDF do edital.</li>
+          <li>Cole o prompt abaixo e envie.</li>
+          <li>Copie o JSON da resposta e cole aqui → Importar.</li>
+        </ol>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-zinc-800">Prompt para copiar</p>
+          <button
+            type="button"
+            onClick={copyPrompt}
+            className="rounded-md border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50"
+          >
+            {copied ? "Copiado!" : "Copiar prompt"}
+          </button>
+        </div>
+        <pre className="max-h-48 overflow-auto rounded-lg border border-zinc-200 bg-white p-3 text-xs leading-relaxed text-zinc-700 whitespace-pre-wrap">
+          {TRIAGEM_STUDIO_PROMPT}
+        </pre>
+        <details className="text-sm text-zinc-600">
+          <summary className="cursor-pointer font-medium text-zinc-700">
+            Exemplo de JSON esperado
+          </summary>
+          <pre className="mt-2 overflow-auto rounded-lg border border-zinc-200 bg-white p-3 text-xs whitespace-pre-wrap">
+            {TRIAGEM_JSON_EXAMPLE}
+          </pre>
+        </details>
+      </div>
+
+      <form onSubmit={onSubmit} className="space-y-3">
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-zinc-800">
+            Colar JSON da triagem
+          </span>
+          <textarea
+            name="json"
+            required
+            value={jsonText}
+            onChange={(e) => setJsonText(e.target.value)}
+            rows={10}
+            placeholder='{ "banca": "...", "titulo": "...", "cargos": [ ... ] }'
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-800"
+          />
+        </label>
+        <input
+          type="text"
+          name="titulo"
+          value={titulo}
+          onChange={(e) => setTitulo(e.target.value)}
+          placeholder="Título do edital (opcional)"
+          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+        />
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-zinc-800">
+            PDF opcional (para estruturação depois)
+          </span>
+          <input
+            type="file"
+            name="arquivo"
+            accept="application/pdf,.pdf"
+            className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:text-sky-800"
+          />
+        </label>
+        {erro && <p className="text-sm text-red-600">{erro}</p>}
+        {okMsg && <p className="text-sm text-emerald-700">{okMsg}</p>}
+        <button
+          type="submit"
+          disabled={pending || !jsonText.trim()}
+          className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
+        >
+          {pending ? "Importando…" : "Importar JSON"}
+        </button>
+      </form>
+    </section>
+  );
+}

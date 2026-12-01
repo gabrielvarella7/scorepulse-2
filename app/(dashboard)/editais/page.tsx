@@ -1,4 +1,5 @@
 import { CargoSelect } from "@/components/CargoSelect";
+import { EditalJsonImportForm } from "@/components/EditalJsonImportForm";
 import { EditalUploadForm } from "@/components/EditalUploadForm";
 import { isEditalDemo } from "@/lib/editais/demo";
 import { getLlmDisplayName } from "@/lib/llm/provider";
@@ -34,22 +35,31 @@ export default async function EditaisPage({
           Editais
         </h1>
         <p className="mt-2 text-zinc-600">
-          Envie o PDF ao {llmLabel} para triagem, confirme o cargo e gere a
-          árvore Matéria → Tópico → Assunto.
+          Fluxo principal: gere o JSON da triagem no AI Studio e cole aqui.
+          Depois confirme o cargo (também dá para colar o JSON da árvore). A
+          API/{llmLabel} fica opcional.
         </p>
       </section>
 
-      <EditalUploadForm llmLabel={llmLabel} />
+      <EditalJsonImportForm />
+
+      <details className="rounded-xl border border-zinc-200 bg-white p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-zinc-800">
+          Opcional: upload automático via API ({llmLabel})
+        </summary>
+        <div className="mt-3">
+          <EditalUploadForm llmLabel={llmLabel} />
+        </div>
+      </details>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Meus editais</h2>
         <p className="text-sm text-zinc-500">
-          Cargos abaixo vêm da triagem LLM do PDF enviado — confirme só o cargo
-          do edital correspondente.
+          Cargos da triagem (JSON ou API) — confirme só o cargo deste edital.
         </p>
         {reais.length === 0 ? (
           <p className="text-zinc-600">
-            Nenhum edital enviado ainda. Use o formulário acima; o seed de
+            Nenhum edital ainda. Use o tutorial de colar JSON acima; o seed de
             demonstração fica separado mais abaixo.
           </p>
         ) : (
@@ -70,7 +80,7 @@ export default async function EditaisPage({
                     <div>
                       {isNovo ? (
                         <p className="mb-1 text-xs font-medium uppercase tracking-wide text-sky-700">
-                          Triagem concluída — confirme o cargo deste edital
+                          Triagem pronta — confirme o cargo deste edital
                         </p>
                       ) : null}
                       <h3 className="font-semibold text-zinc-900">{e.titulo}</h3>
@@ -82,11 +92,15 @@ export default async function EditaisPage({
                   </div>
                   {e.cargos.length > 0 ? (
                     <div className="mt-4 border-t border-zinc-100 pt-3">
-                      <CargoSelect editalId={e.id} cargos={e.cargos} />
+                      <CargoSelect
+                        editalId={e.id}
+                        cargos={e.cargos}
+                        banca={e.banca}
+                      />
                     </div>
                   ) : (
                     <p className="mt-3 text-sm text-amber-700">
-                      Nenhum cargo retornado pela triagem.
+                      Nenhum cargo na triagem.
                     </p>
                   )}
                 </li>
@@ -105,8 +119,7 @@ export default async function EditaisPage({
             <p className="mt-1 text-sm text-zinc-500">
               Dados fictícios do{" "}
               <code className="text-xs">npx prisma db seed</code> (Analista /
-              Técnico Administrativo). Não use estes cargos para um PDF novo —
-              eles não vêm da triagem LLM.
+              Técnico Administrativo). Não use estes cargos para um edital novo.
             </p>
           </div>
           <ul className="space-y-3">

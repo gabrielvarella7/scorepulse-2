@@ -1,6 +1,6 @@
 # ScorePulse 2.0
 
-Gestão de estudos para concursos: upload de edital (PDF), triagem/estruturação via LLM (Gemini padrão), árvore Matéria → Tópico → Assunto e blocos de questões.
+Gestão de estudos para concursos: triagem principal via **colar JSON** (tutorial AI Studio), upload LLM opcional, árvore Matéria → Tópico → Assunto e blocos de questões.
 
 ## Stack
 
@@ -12,8 +12,8 @@ Gestão de estudos para concursos: upload de edital (PDF), triagem/estruturaçã
 
 ## Fluxo de edital (2 etapas)
 
-1. **Triagem** (`POST /api/editais`) — PDF → Structured Outputs: banca, cargos (`MEDIO`|`SUPERIOR`), matérias com `peso` / `qtdQuestoes`.
-2. **Estruturação** (`POST /api/editais/[id]/cargo`) — após confirmar o cargo: árvore Matéria → Tópico → Assunto (expansão de tópicos genéricos + `altaIncidencia`), persistência Prisma e redirect para `/arvore?editalId=…&cargoId=…`.
+1. **Triagem (principal)** — `/editais`: copiar prompt → AI Studio + PDF → colar JSON (`POST /api/editais/from-json`). Upload LLM (`POST /api/editais`) é opcional.
+2. **Estruturação** — confirmar cargo com **Colar JSON** (`POST /api/editais/[id]/cargo/from-json`) ou API opcional (`POST /api/editais/[id]/cargo`).
 
 PDFs ficam em `uploads/` (gitignored); o caminho é salvo em `Edital.arquivoPath`.
 

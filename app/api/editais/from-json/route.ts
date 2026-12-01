@@ -1,0 +1,109 @@
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
+import { NextResponse } from "next/server";
+import { ZodError } from "zod";
+import {
+  parseTriagemJson,
+  persistTriagemEdital,
+  unwrapJsonText,
+} from "@/lib/editais/persist-triagem";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  try {
+    const contentType = request.headers.get("content-type") ?? "";
+    let jsonRaw: unknown;
+    let titulo: string | undefined;
+    let arquivo: File | null = null;
+
+    if (contentType.includes("multipart/form-data")) {
+      const form = await request.formData();
+      const jsonField = form.get("json");
+      const tituloField = form.get("titulo");
+      const fileField = form.get("arquivo");
+      if (typeof jsonField !== "string" || !jsonField.trim()) {
+        return NextResponse.json(
+          { error: "Campo json obrigatório (cole o JSON da triagem)" },
+          { status: 400 },
+        );
+      }
+      jsonRaw = unwrapJsonText(jsonField);
+      if (typeof tituloField === "string" && tituloField.trim()) {
+        titulo = tituloField.trim();
+      }
+      if (fileField instanceof File && fileField.size > 0) {
+        arquivo = fileField;
+      }
+    } else {
+      const body = (await request.json()) as {
+        json?: unknown;
+        text?: string;
+        titulo?: string;
+      };
+      if (typeof body.text === "string" && body.text.trim()) {
+        jsonRaw = unwrapJsonText(body.text);
+      } else if (body.json != null) {
+        jsonRaw =
+          typeof body.json === "string"
+            ? unwrapJsonText(body.json)
+            : body.json;
+      } else {
+        return NextResponse.json(
+          { error: "Envie { text } ou { json } com a triagem" },
+          { status: 400 },
+        );
+      }
+      if (typeof body.titulo === "string" && body.titulo.trim()) {
+        titulo = body.titulo.trim();
+      }
+    }
+
+    const triagem = parseTriagemJson(jsonRaw);
+
+    let arquivoNome = "import-json.json";
+    let arquivoPath = "uploads/import-json.json";
+    if (arquivo) {
+      const uploadsDir = path.join(process.cwd(), "uploads");
+      await mkdir(uploadsDir, { recursive: true });
+      const safeName = arquivo.name.replace(/[^\w.\-]+/g, "_");
+      arquivoNome = arquivo.name;
+      arquivoPath = path.join(uploadsDir, `${Date.now()}-${safeName}`);
+      await writeFile(
+        arquivoPath,
+        Buffer.from(await arquivo.arrayBuffer()),
+      );
+    }
+
+    const edital = await persistTriagemEdital({
+      triagem,
+      titulo,
+      arquivoNome,
+      arquivoPath,
+    });
+
+    return NextResponse.json(edital, { status: 201 });
+  } catch (err) {
+    console.error(err);
+    if (err instanceof SyntaxError) {
+      return NextResponse.json(
+        { error: "JSON inválido. Cole só o objeto JSON da triagem." },
+        { status: 400 },
+      );
+    }
+    if (err instanceof ZodError) {
+      return NextResponse.json(
+        {
+          error:
+            "JSON fora do schema de triagem (banca, titulo, cargos[].nome/nivel/materias).",
+          details: err.flatten(),
+        },
+        { status: 400 },
+      );
+    }
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Erro ao importar JSON" },
+      { status: 500 },
+    );
+  }
+}
