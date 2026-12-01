@@ -36,9 +36,14 @@ export function EditalJsonImportForm() {
     setPending(true);
 
     try {
+      const tituloTrim = titulo.trim();
+      if (!tituloTrim) {
+        throw new Error("Informe o título da prova — é o nome que aparece em Provas.");
+      }
+
       const data = new FormData();
       data.set("json", texto);
-      if (titulo.trim()) data.set("titulo", titulo.trim());
+      data.set("titulo", tituloTrim);
 
       const res = await fetch("/api/editais/from-json", {
         method: "POST",
@@ -143,13 +148,22 @@ export function EditalJsonImportForm() {
                 className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-800"
               />
             </label>
-            <input
-              type="text"
-              value={titulo}
-              onChange={(e) => setTitulo(e.target.value)}
-              placeholder="Título da prova (opcional)"
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
-            />
+            <label className="block space-y-1">
+              <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                Título da prova <span className="text-red-600">*</span>
+              </span>
+              <input
+                type="text"
+                required
+                value={titulo}
+                onChange={(e) => setTitulo(e.target.value)}
+                placeholder="Nome que vai aparecer em Provas"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+              />
+              <span className="text-xs text-zinc-500">
+                Obrigatório — é o nome listado na aba Provas.
+              </span>
+            </label>
             {erro && <p className="text-sm text-red-600">{erro}</p>}
             {okMsg && (
               <div className="space-y-2">
@@ -174,7 +188,7 @@ export function EditalJsonImportForm() {
             )}
             <button
               type="submit"
-              disabled={pending || !texto.trim()}
+              disabled={pending || !texto.trim() || !titulo.trim()}
               className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
             >
               {pending ? "Importando…" : "Importar"}

@@ -103,7 +103,8 @@ export function EditalUploadForm({
       <input
         type="text"
         name="titulo"
-        placeholder="Título (opcional)"
+        placeholder="Título da prova (obrigatório — nome em Provas)"
+        required
         className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
       />
       {erro && <p className="text-sm text-red-600">{erro}</p>}

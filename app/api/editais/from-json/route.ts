@@ -51,13 +51,23 @@ export async function POST(request: Request) {
             : body.json;
       } else {
         return NextResponse.json(
-          { error: "Envie o texto (.txt) da triagem" },
+          { error: "Envie o texto da triagem" },
           { status: 400 },
         );
       }
       if (typeof body.titulo === "string" && body.titulo.trim()) {
         titulo = body.titulo.trim();
       }
+    }
+
+    if (!titulo) {
+      return NextResponse.json(
+        {
+          error:
+            "Título da prova obrigatório — é o nome que aparece na aba Provas.",
+        },
+        { status: 400 },
+      );
     }
 
     const triagem = parseTriagemJson(jsonRaw);
