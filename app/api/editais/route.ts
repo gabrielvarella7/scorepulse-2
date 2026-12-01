@@ -1,9 +1,13 @@
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { NextResponse } from "next/server";
-import { NivelEscolaridade } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { persistTriagemEdital } from "@/lib/editais/persist-triagem";
 import { extrairTextoPdfOpcional } from "@/lib/llm/pdf";
+import {
+  isInvalidLlmApiKeyError,
+  missingLlmKeyHint,
+} from "@/lib/llm/provider";
 import { triarEditalPdf } from "@/lib/llm/triagem";
 
 export const runtime = "nodejs";
@@ -52,48 +56,27 @@ export async function POST(request: Request) {
     const arquivoPath = path.join(uploadsDir, `${Date.now()}-${safeName}`);
     await writeFile(arquivoPath, bytes);
 
-    // Caminho primário: PDF bytes → Gemini (não pdf-parse)
+    // Opcional: PDF → LLM (Gemini/OpenAI). Preferir /from-json no fluxo principal.
     const triagem = await triarEditalPdf(bytes, arquivo.name);
     const textoExtraido = await extrairTextoPdfOpcional(bytes, arquivo.name);
 
-    const edital = await prisma.edital.create({
-      data: {
-        titulo:
-          (typeof tituloForm === "string" && tituloForm.trim()) ||
-          triagem.titulo ||
-          arquivo.name,
-        banca: triagem.banca ?? null,
-        arquivoNome: arquivo.name,
-        arquivoPath,
-        textoExtraido,
-        status: "triagem",
-        cargos: {
-          create: triagem.cargos.map((c) => ({
-            nome: c.nome,
-            nivel:
-              c.nivel === "MEDIO"
-                ? NivelEscolaridade.MEDIO
-                : NivelEscolaridade.SUPERIOR,
-            materias: {
-              create: c.materias.map((m, i) => ({
-                nome: m.nome,
-                peso: m.peso ?? 1,
-                qtdQuestoes: m.qtdQuestoes ?? null,
-                ordem: i,
-              })),
-            },
-          })),
-        },
-      },
-      include: { cargos: { include: { materias: true } } },
+    const edital = await persistTriagemEdital({
+      triagem,
+      titulo: typeof tituloForm === "string" ? tituloForm : undefined,
+      arquivoNome: arquivo.name,
+      arquivoPath,
+      textoExtraido,
     });
 
     return NextResponse.json(edital, { status: 201 });
   } catch (err) {
     console.error(err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erro no upload" },
-      { status: 500 },
-    );
+    const hint = missingLlmKeyHint();
+    const message = isInvalidLlmApiKeyError(err)
+      ? `API key not valid. Please pass a valid API key. (${hint} — atualize o .env e reinicie npm run dev)`
+      : err instanceof Error
+        ? err.message
+        : "Erro no upload";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
