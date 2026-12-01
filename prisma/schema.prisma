@@ -1,0 +1,151 @@
+// ScorePulse 2.0 — schema
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum NivelEscolaridade {
+  MEDIO
+  SUPERIOR
+}
+
+enum OrigemNo {
+  IA
+  MANUAL
+}
+
+model Edital {
+  id            String   @id @default(cuid())
+  titulo        String
+  banca         String?
+  arquivoNome   String
+  arquivoPath   String
+  textoExtraido String?
+  status        String   @default("triagem") // triagem | cargo_selecionado | estruturado
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  cargos Cargo[]
+}
+
+model Cargo {
+  id          String            @id @default(cuid())
+  editalId    String
+  nome        String
+  nivel       NivelEscolaridade
+  selecionado Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  edital   Edital    @relation(fields: [editalId], references: [id], onDelete: Cascade)
+  materias Materia[]
+
+  @@index([editalId])
+}
+
+model Materia {
+  id          String   @id @default(cuid())
+  cargoId     String
+  nome        String
+  peso        Float    @default(1)
+  qtdQuestoes Int?
+  ordem       Int      @default(0)
+  origem      OrigemNo @default(IA)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cargo   Cargo    @relation(fields: [cargoId], references: [id], onDelete: Cascade)
+  topicos Topico[]
+
+  @@index([cargoId])
+}
+
+model Topico {
+  id        String   @id @default(cuid())
+  materiaId String
+  nome      String
+  ordem     Int      @default(0)
+  origem    OrigemNo @default(IA)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  materia  Materia   @relation(fields: [materiaId], references: [id], onDelete: Cascade)
+  assuntos Assunto[]
+
+  @@index([materiaId])
+}
+
+model Assunto {
+  id             String   @id @default(cuid())
+  topicoId       String
+  nome           String
+  altaIncidencia Boolean  @default(false)
+  ordem          Int      @default(0)
+  origem         OrigemNo @default(IA)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  topico   Topico           @relation(fields: [topicoId], references: [id], onDelete: Cascade)
+  blocos   BlocoExercicio[]
+  questoes QuestaoAssunto[]
+
+  @@index([topicoId])
+}
+
+model BlocoExercicio {
+  id            String             @id @default(cuid())
+  assuntoId     String
+  banca         String?
+  nivel         NivelEscolaridade?
+  totalQuestoes Int
+  acertos       Int
+  erros         Int
+  createdAt     DateTime           @default(now())
+
+  assunto Assunto @relation(fields: [assuntoId], references: [id], onDelete: Cascade)
+
+  @@index([assuntoId])
+}
+
+model Questao {
+  id             String            @id @default(cuid())
+  enunciado      String
+  banca          String
+  nivel          NivelEscolaridade
+  ano            Int?
+  gabarito       String
+  explicacao     String?
+  fonteExternaId String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  alternativas Alternativa[]
+  assuntos     QuestaoAssunto[]
+}
+
+model Alternativa {
+  id        String @id @default(cuid())
+  questaoId String
+  letra     String
+  texto     String
+
+  questao Questao @relation(fields: [questaoId], references: [id], onDelete: Cascade)
+
+  @@unique([questaoId, letra])
+  @@index([questaoId])
+}
+
+model QuestaoAssunto {
+  questaoId String
+  assuntoId String
+
+  questao Questao @relation(fields: [questaoId], references: [id], onDelete: Cascade)
+  assunto Assunto @relation(fields: [assuntoId], references: [id], onDelete: Cascade)
+
+  @@id([questaoId, assuntoId])
+  @@index([assuntoId])
+}
