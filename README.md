@@ -52,7 +52,7 @@ LLM_PDF_MODE=text
 ```
 
 - `LLM_PROVIDER` — `gemini` (padrão) ou `openai`.
-- `GOOGLE_GENERATIVE_AI_API_KEY` — obrigatória com provider Gemini (AI Studio).
+- `GOOGLE_GENERATIVE_AI_API_KEY` — obrigatória com provider Gemini (AI Studio). Aceita chaves `AIza…` e as mais novas `AQ.A…`.
 - `GEMINI_MODEL` — padrão `gemini-3.8-flash`.
 - `LLM_PDF_MODE` — `text` (padrão; trechos/chunks) ou `pdf`.
 - `OPENAI_API_KEY` / `OPENAI_MODEL` — só se `LLM_PROVIDER=openai`.
