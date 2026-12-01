@@ -1,7 +1,8 @@
 import { createOpenAI } from "@ai-sdk/openai";
 
 export function getOpenAIModelId() {
-  return process.env.OPENAI_MODEL?.trim() || "gpt-4o";
+  // gpt-4.1: janela maior; ainda assim truncamos trechos do edital
+  return process.env.OPENAI_MODEL?.trim() || "gpt-4.1";
 }
 
 export function getOpenAIModel() {

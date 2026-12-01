@@ -7,8 +7,8 @@ Gestão de estudos para concursos: upload de edital (PDF), triagem/estruturaçã
 - Next.js 15 (App Router) + TypeScript + Tailwind CSS
 - Prisma + SQLite (dev)
 - Zod (schemas alinhados ao Prisma)
-- Vercel AI SDK + `@ai-sdk/openai` (`gpt-4o` padrão) — Gemini opcional via `LLM_PROVIDER=gemini`
-- PDF: bytes enviados **diretamente** ao modelo (file part / base64) — `pdf-parse` como fallback de texto se o provider rejeitar PDF
+- Vercel AI SDK + `@ai-sdk/openai` (`gpt-4.1` padrão) — Gemini opcional via `LLM_PROVIDER=gemini`
+- PDF: **texto extraído** com `pdf-parse` (trechos/chunks) para não estourar contexto; `LLM_PDF_MODE=pdf` só para PDFs pequenos / Gemini
 
 ## Fluxo de edital (2 etapas)
 
@@ -43,7 +43,8 @@ Copie `.env.example` para `.env`:
 DATABASE_URL="file:./dev.db"
 LLM_PROVIDER=openai
 OPENAI_API_KEY=sua_chave_aqui
-OPENAI_MODEL=gpt-4o
+OPENAI_MODEL=gpt-4.1
+LLM_PDF_MODE=text
 # Gemini opcional:
 # LLM_PROVIDER=gemini
 # GOOGLE_GENERATIVE_AI_API_KEY=...
@@ -52,7 +53,8 @@ OPENAI_MODEL=gpt-4o
 
 - `LLM_PROVIDER` — `openai` (padrão) ou `gemini`.
 - `OPENAI_API_KEY` — obrigatória com provider OpenAI.
-- `OPENAI_MODEL` — padrão `gpt-4o` (suporta PDF file parts).
+- `OPENAI_MODEL` — padrão `gpt-4.1` (janela maior; triagem ainda envia trechos).
+- `LLM_PDF_MODE` — `text` (padrão OpenAI), `pdf`, ou `auto`.
 - `GOOGLE_GENERATIVE_AI_API_KEY` / `GEMINI_MODEL` — só se `LLM_PROVIDER=gemini`.
 
 Após alterar o `.env`, **reinicie** `npm run dev` (Next só carrega env na inicialização).

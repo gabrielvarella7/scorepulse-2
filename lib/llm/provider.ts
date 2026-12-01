@@ -1,6 +1,12 @@
 import { getGeminiModel, getGeminiModelId } from "./gemini";
 import { getOpenAIModel, getOpenAIModelId } from "./openai";
-import { extrairTextoPdfOpcional } from "./pdf";
+import {
+  extrairTextoPdfDetalhado,
+  isContextWindowError,
+  montarTrechoCargo,
+  montarTrechoTriagem,
+  type PdfExtract,
+} from "./pdf";
 
 export type LlmProvider = "openai" | "gemini";
 
@@ -27,7 +33,7 @@ export function getLlmModel() {
   return getLlmProvider() === "gemini" ? getGeminiModel() : getOpenAIModel();
 }
 
-/** PDF file part for multimodal generateObject (OpenAI gpt-4o / Gemini). */
+/** PDF file part for multimodal generateObject (small PDFs / Gemini). */
 export function pdfFilePart(
   pdfBytes: Uint8Array | Buffer,
   filename = "edital.pdf",
@@ -45,68 +51,113 @@ export type UserContentPart =
   | ReturnType<typeof pdfFilePart>;
 
 /**
- * Prefer PDF bytes (OpenAI gpt-4o / Gemini). Set LLM_PDF_MODE=text to force
- * pdf-parse text extraction instead.
+ * LLM_PDF_MODE:
+ * - text (default for openai): pdf-parse excerpts
+ * - pdf: send file bytes (only safe for small PDFs / Gemini)
+ * - auto: text for openai, pdf for gemini when file is small
  */
-export async function buildEditalUserContent(
-  prompt: string,
+export function getPdfMode(): "text" | "pdf" {
+  const raw = process.env.LLM_PDF_MODE?.trim().toLowerCase();
+  if (raw === "pdf") return "pdf";
+  if (raw === "text") return "text";
+  // auto
+  return getLlmProvider() === "gemini" ? "pdf" : "text";
+}
+
+export async function loadPdfExtract(
   pdfBytes: Uint8Array | Buffer,
   arquivoNome?: string,
-): Promise<UserContentPart[]> {
-  const forceText = process.env.LLM_PDF_MODE?.trim().toLowerCase() === "text";
-  if (!forceText) {
-    return [
-      { type: "text", text: prompt },
-      pdfFilePart(pdfBytes, arquivoNome ?? "edital.pdf"),
-    ];
-  }
-
-  const extracted = await extrairTextoPdfOpcional(
-    Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes),
-    arquivoNome,
-  );
-  if (!extracted) {
+): Promise<PdfExtract> {
+  const buf = Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes);
+  const extract = await extrairTextoPdfDetalhado(buf, arquivoNome);
+  if (!extract) {
     throw new Error(
-      "Não foi possível extrair texto do PDF (LLM_PDF_MODE=text). Envie um PDF com texto selecionável.",
+      "Não foi possível extrair texto do PDF. Envie um PDF com texto selecionável (não só imagem).",
     );
   }
+  return extract;
+}
+
+export function buildTextUserContent(
+  prompt: string,
+  excerpt: string,
+  label = "Trecho do edital",
+): UserContentPart[] {
   return [
     {
       type: "text",
-      text: `${prompt}\n\n--- Conteúdo extraído do PDF ---\n${extracted}`,
+      text: `${prompt}\n\n--- ${label} ---\n${excerpt}`,
     },
   ];
 }
 
-/** If PDF file parts fail, retry once with extracted text. */
+export async function buildTriagemUserContent(
+  prompt: string,
+  pdfBytes: Uint8Array | Buffer,
+  arquivoNome?: string,
+  maxChars?: number,
+): Promise<{ content: UserContentPart[]; extract: PdfExtract }> {
+  const extract = await loadPdfExtract(pdfBytes, arquivoNome);
+  const mode = getPdfMode();
+  const bytes = Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes);
+
+  // PDF bytes only for small files in pdf mode (avoid context blow-ups)
+  const smallEnough = bytes.length <= 400_000 && extract.pageCount <= 15;
+  if (mode === "pdf" && smallEnough) {
+    return {
+      extract,
+      content: [
+        { type: "text", text: prompt },
+        pdfFilePart(bytes, arquivoNome ?? "edital.pdf"),
+      ],
+    };
+  }
+
+  const excerpt = montarTrechoTriagem(extract, maxChars);
+  return {
+    extract,
+    content: buildTextUserContent(
+      prompt,
+      excerpt,
+      `Trecho do edital (${extract.pageCount} págs.; truncado para triagem)`,
+    ),
+  };
+}
+
+export async function buildEstruturaUserContent(
+  prompt: string,
+  pdfBytes: Uint8Array | Buffer,
+  opts: {
+    arquivoNome?: string;
+    cargoNome: string;
+    materias: string[];
+    maxChars?: number;
+  },
+): Promise<UserContentPart[]> {
+  const extract = await loadPdfExtract(pdfBytes, opts.arquivoNome);
+  const excerpt = montarTrechoCargo(
+    extract,
+    opts.cargoNome,
+    opts.materias,
+    opts.maxChars,
+  );
+  return buildTextUserContent(
+    prompt,
+    excerpt,
+    `Trecho focado no cargo "${opts.cargoNome}"`,
+  );
+}
+
+/** If PDF file parts fail or context overflows, prefer text excerpts. */
 export function shouldFallbackToPdfText(err: unknown): boolean {
-  if (process.env.LLM_PDF_MODE?.trim().toLowerCase() === "text") return false;
+  if (getPdfMode() === "text") return false;
   const msg = err instanceof Error ? err.message : String(err);
-  return /UnsupportedFunctionality|file part|media type|application\/pdf|pdf.*(not|un)supported|invalid_image|input_file/i.test(
-    msg,
+  return (
+    isContextWindowError(err) ||
+    /UnsupportedFunctionality|file part|media type|application\/pdf|pdf.*(not|un)supported|invalid_image|input_file/i.test(
+      msg,
+    )
   );
-}
-
-export async function buildEditalTextFallbackContent(
-  prompt: string,
-  pdfBytes: Uint8Array | Buffer,
-  arquivoNome?: string,
-): Promise<UserContentPart[]> {
-  const extracted = await extrairTextoPdfOpcional(
-    Buffer.isBuffer(pdfBytes) ? pdfBytes : Buffer.from(pdfBytes),
-    arquivoNome,
-  );
-  if (!extracted) {
-    throw new Error(
-      "O modelo rejeitou o PDF e a extração de texto também falhou. Tente outro arquivo ou LLM_PDF_MODE=text com um PDF textual.",
-    );
-  }
-  return [
-    {
-      type: "text",
-      text: `${prompt}\n\n--- Conteúdo extraído do PDF (fallback) ---\n${extracted}`,
-    },
-  ];
 }
 
 export function isInvalidLlmApiKeyError(err: unknown): boolean {
@@ -121,3 +172,5 @@ export function missingLlmKeyHint(): string {
     ? "GOOGLE_GENERATIVE_AI_API_KEY"
     : "OPENAI_API_KEY";
 }
+
+export { isContextWindowError };
