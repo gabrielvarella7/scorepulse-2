@@ -10,11 +10,11 @@ import {
 
 export type LlmProvider = "openai" | "gemini";
 
-/** Default is OpenAI — Gemini remains available via LLM_PROVIDER=gemini. */
+/** Default is Gemini — OpenAI remains available via LLM_PROVIDER=openai. */
 export function getLlmProvider(): LlmProvider {
   const raw = process.env.LLM_PROVIDER?.trim().toLowerCase();
-  if (raw === "gemini" || raw === "google") return "gemini";
-  return "openai";
+  if (raw === "openai") return "openai";
+  return "gemini";
 }
 
 export function getLlmModelId(): string {
@@ -52,16 +52,14 @@ export type UserContentPart =
 
 /**
  * LLM_PDF_MODE:
- * - text (default for openai): pdf-parse excerpts
- * - pdf: send file bytes (only safe for small PDFs / Gemini)
- * - auto: text for openai, pdf for gemini when file is small
+ * - text (default / auto): pdf-parse excerpts + chunking (safe for large editais)
+ * - pdf: send file bytes (only safe for small PDFs)
  */
 export function getPdfMode(): "text" | "pdf" {
   const raw = process.env.LLM_PDF_MODE?.trim().toLowerCase();
   if (raw === "pdf") return "pdf";
-  if (raw === "text") return "text";
-  // auto
-  return getLlmProvider() === "gemini" ? "pdf" : "text";
+  // text | auto | unset → text chunking for both Gemini and OpenAI
+  return "text";
 }
 
 export async function loadPdfExtract(

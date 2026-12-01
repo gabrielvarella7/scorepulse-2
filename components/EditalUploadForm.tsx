@@ -33,7 +33,7 @@ function humanizeUploadError(raw: string): string {
 }
 
 export function EditalUploadForm({
-  llmLabel = "OpenAI (gpt-4.1)",
+  llmLabel = "Gemini (gemini-3.8-flash)",
 }: {
   llmLabel?: string;
 }) {

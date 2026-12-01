@@ -114,6 +114,7 @@ async function triarComChunks(extract: PdfExtract): Promise<TriagemResult> {
 /**
  * Etapa 1 — Triagem: pdf-parse → trechos truncados/chunked → Structured Outputs.
  * Evita estourar a janela de contexto com PDFs grandes (ex.: CREMERJ ~60 págs).
+ * Provider padrão: Gemini (`LLM_PROVIDER=gemini`); OpenAI opcional.
  */
 export async function triarEditalPdf(
   pdfBytes: Uint8Array | Buffer,

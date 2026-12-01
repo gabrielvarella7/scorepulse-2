@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     const arquivoPath = path.join(uploadsDir, `${Date.now()}-${safeName}`);
     await writeFile(arquivoPath, bytes);
 
-    // Caminho primário: PDF bytes → LLM (OpenAI padrão / Gemini)
+    // Caminho primário: PDF → texto/chunks → LLM (Gemini padrão / OpenAI)
     const triagem = await triarEditalPdf(bytes, arquivo.name);
     const textoExtraido = await extrairTextoPdfOpcional(bytes, arquivo.name);
 
