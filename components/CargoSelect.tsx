@@ -63,7 +63,7 @@ Banca: ${banca ?? "não informada"}`;
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setErro("Não foi possível copiar o prompt.");
+      setErro("Não foi possível copiar. Use Baixar .txt.");
     }
   }
 
@@ -87,7 +87,7 @@ Banca: ${banca ?? "não informada"}`;
         body: JSON.stringify({ cargoId, text: texto }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Falha ao importar a árvore");
+      if (!res.ok) throw new Error(json.error ?? "Falha ao importar o .txt");
       const dest =
         typeof json.redirectTo === "string"
           ? json.redirectTo
@@ -132,7 +132,7 @@ Banca: ${banca ?? "não informada"}`;
               }}
               className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs text-sky-900 hover:bg-sky-100 disabled:opacity-50"
             >
-              Colar texto
+              Anexar/colar .txt
             </button>
           </li>
         ))}
@@ -141,10 +141,11 @@ Banca: ${banca ?? "não informada"}`;
       {textoCargoId && activeCargo ? (
         <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50/50 p-3">
           <p className="text-sm font-medium text-zinc-800">
-            Estrutura via texto — {activeCargo.nome}
+            Estrutura via .txt — {activeCargo.nome}
           </p>
           <p className="text-xs text-zinc-600">
-            Abra o{" "}
+            <strong className="font-medium text-zinc-800">Baixar .txt</strong> do
+            prompt →{" "}
             <a
               href={GEMINI_STUDIO_URL}
               target="_blank"
@@ -152,48 +153,55 @@ Banca: ${banca ?? "não informada"}`;
               className="font-medium text-sky-800 underline underline-offset-2"
             >
               Gemini
-            </a>
-            , anexe o PDF, use o prompt curto (pouca alta incidência) e cole o
-            texto (.txt) aqui.
+            </a>{" "}
+            + PDF → Gemini deve <strong className="font-medium text-zinc-800">produzir/baixar um .txt</strong>{" "}
+            (não parede de texto) →{" "}
+            <strong className="font-medium text-zinc-800">Anexar/colar .txt</strong>{" "}
+            abaixo.
           </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              onClick={copyPrompt}
-              className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs"
-            >
-              {copied ? "Copiado!" : "Copiar"}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                downloadTxt(ESTRUTURA_PROMPT_FILENAME, estruturaPrompt)
-              }
-              className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs"
-            >
-              Baixar .txt
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-zinc-700">Prompt (Baixar .txt)</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  downloadTxt(ESTRUTURA_PROMPT_FILENAME, estruturaPrompt)
+                }
+                className="rounded-md bg-sky-700 px-2 py-1 text-xs font-medium text-white hover:bg-sky-800"
+              >
+                Baixar .txt
+              </button>
+              <button
+                type="button"
+                onClick={copyPrompt}
+                className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs"
+              >
+                {copied ? "Copiado!" : "Copiar"}
+              </button>
+            </div>
           </div>
           <pre className="max-h-28 overflow-auto rounded border border-zinc-200 bg-white p-2 text-[11px] whitespace-pre-wrap text-zinc-700">
             {estruturaPrompt}
           </pre>
-          <textarea
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            rows={7}
-            placeholder="Cole aqui o texto (.txt) da árvore…"
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
-          />
+          <p className="text-xs font-medium text-zinc-800">Anexar/colar .txt</p>
           <label className="block space-y-1">
-            <span className="text-xs font-medium text-zinc-700">
-              Ou enviar arquivo .txt
-            </span>
+            <span className="text-[11px] text-zinc-600">Anexar arquivo .txt da resposta</span>
             <input
               ref={fileRef}
               type="file"
               accept=".txt,text/plain"
               onChange={(e) => onPickTxt(e.target.files?.[0] ?? null)}
               className="block w-full text-xs text-zinc-700 file:mr-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2 file:py-1 file:text-sky-800"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[11px] text-zinc-600">Ou colar o conteúdo do .txt</span>
+            <textarea
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              rows={7}
+              placeholder="Cole aqui o conteúdo do .txt da árvore…"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +211,7 @@ Banca: ${banca ?? "não informada"}`;
               onClick={() => importarTexto(textoCargoId)}
               className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800 disabled:opacity-60"
             >
-              {pending === textoCargoId ? "Importando…" : "Importar árvore"}
+              {pending === textoCargoId ? "Importando…" : "Importar .txt"}
             </button>
             <Link
               href="/"

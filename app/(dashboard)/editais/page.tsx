@@ -32,7 +32,7 @@ export default async function EditaisPage({
           Editais
         </h1>
         <p className="mt-2 text-zinc-600">
-          Prompt curto no{" "}
+          Baixar .txt do prompt →{" "}
           <a
             href="https://gemini.google.com/"
             target="_blank"
@@ -41,8 +41,8 @@ export default async function EditaisPage({
           >
             Gemini
           </a>{" "}
-          → colar ou enviar o texto (.txt) aqui → confirmar cargo. Depois use o
-          panorama de prioridades.
+          + PDF → Gemini produz/baixa um .txt → Anexar/colar .txt aqui →
+          confirmar cargo.
         </p>
       </section>
 
@@ -55,8 +55,8 @@ export default async function EditaisPage({
         </p>
         {reais.length === 0 ? (
           <p className="text-zinc-600">
-            Nenhum edital ainda. Use o tutorial de colar texto acima; o seed de
-            demonstração fica separado mais abaixo.
+            Nenhum edital ainda. Use o tutorial Baixar .txt / Anexar/colar .txt
+            acima; o seed de demonstração fica separado mais abaixo.
           </p>
         ) : (
           <ul className="space-y-4">

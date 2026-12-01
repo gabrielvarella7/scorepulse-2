@@ -12,10 +12,10 @@ Gestão de estudos para concursos: triagem via **tutorial Gemini + colar/upload 
 
 ## Fluxo de edital (2 etapas)
 
-1. **Triagem** — `/editais`: copiar prompt → [gemini.google.com](https://gemini.google.com/) + PDF → resposta **.txt / plain text only** → colar ou upload `.txt` (`POST /api/editais/from-json`).
-2. **Estruturação** — no cargo: mesmo fluxo com prompt de estrutura → colar/upload `.txt` (`POST /api/editais/[id]/cargo/from-json`).
+1. **Triagem** — `/editais`: **Baixar .txt** do prompt → [gemini.google.com](https://gemini.google.com/) + PDF → Gemini deve **produzir/baixar um .txt** (não parede de texto) → **Anexar/colar .txt** (`POST /api/editais/from-json`).
+2. **Estruturação** — no cargo: mesmo fluxo (`POST /api/editais/[id]/cargo/from-json`).
 
-Os prompts exigem resposta em arquivo de texto simples (sem markdown/prosa).
+Os prompts exigem resposta como arquivo `.txt` baixável (sem markdown/prosa no chat).
 
 ## Como rodar
 

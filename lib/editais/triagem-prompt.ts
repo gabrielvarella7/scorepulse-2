@@ -1,10 +1,10 @@
-/** Prompt curto (triagem) — copiar ou baixar .txt para o Gemini. */
+/** Prompt curto (triagem) — baixar .txt para o Gemini. */
 export const TRIAGEM_STUDIO_PROMPT = `Analise o PDF do edital anexo.
 
-IMPORTANTE — formato da resposta:
-- A resposta DEVE ser um arquivo de texto simples (.txt) / plain text ONLY.
-- NÃO use markdown, NÃO use blocos \`\`\`, NÃO escreva prosa, introdução nem conclusão.
-- Entregue SOMENTE o conteúdo do .txt com o objeto estruturado abaixo:
+IMPORTANTE — como responder:
+- NÃO escreva a resposta no chat (sem paredes de texto, sem markdown, sem prosa).
+- PRODUZA / baixe um arquivo .txt (plain text) com o conteúdo abaixo e entregue SÓ esse arquivo.
+- O .txt deve conter APENAS o objeto estruturado (nada antes nem depois):
 
 {"banca":string|null,"titulo":string|null,"cargos":[{"nome":string,"nivel":"MEDIO"|"SUPERIOR","materias":[{"nome":string,"peso":number,"qtdQuestoes":number|null}]}]}
 
@@ -31,10 +31,10 @@ export const TRIAGEM_JSON_EXAMPLE = TRIAGEM_TXT_EXAMPLE;
 /** Prompt curto (estruturação) — pouca alta incidência (máx. ~20% dos assuntos). */
 export const ESTRUTURA_STUDIO_PROMPT = `Com o PDF do edital e o cargo abaixo, gere a árvore de estudos.
 
-IMPORTANTE — formato da resposta:
-- A resposta DEVE ser um arquivo de texto simples (.txt) / plain text ONLY.
-- NÃO use markdown, NÃO use blocos \`\`\`, NÃO escreva prosa, introdução nem conclusão.
-- Entregue SOMENTE o conteúdo do .txt com o objeto estruturado abaixo:
+IMPORTANTE — como responder:
+- NÃO escreva a resposta no chat (sem paredes de texto, sem markdown, sem prosa).
+- PRODUZA / baixe um arquivo .txt (plain text) com o conteúdo abaixo e entregue SÓ esse arquivo.
+- O .txt deve conter APENAS o objeto estruturado (nada antes nem depois):
 
 {"materias":[{"nome":string,"peso":number,"topicos":[{"nome":string,"assuntos":[{"nome":string,"altaIncidencia":boolean}]}]}]}
 

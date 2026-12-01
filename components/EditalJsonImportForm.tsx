@@ -37,7 +37,7 @@ export function EditalJsonImportForm() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setErro("Não foi possível copiar. Baixe o .txt ou selecione o texto.");
+      setErro("Não foi possível copiar. Use Baixar .txt.");
     }
   }
 
@@ -69,7 +69,7 @@ export function EditalJsonImportForm() {
         body: data,
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Falha ao importar o texto");
+      if (!res.ok) throw new Error(body.error ?? "Falha ao importar o .txt");
       setTexto("");
       setTitulo("");
       if (fileRef.current) fileRef.current.value = "";
@@ -102,9 +102,13 @@ export function EditalJsonImportForm() {
           Fluxo principal
         </p>
         <h2 className="mt-1 text-lg font-semibold text-zinc-900">
-          Tutorial: colar texto da triagem
+          Tutorial: Baixar .txt → Gemini → Anexar/colar .txt
         </h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-zinc-600">
+          <li>
+            <strong className="font-medium text-zinc-800">Baixar .txt</strong>{" "}
+            do prompt abaixo.
+          </li>
           <li>
             Abra o{" "}
             <a
@@ -115,36 +119,38 @@ export function EditalJsonImportForm() {
             >
               Gemini
             </a>
-            .
+            , anexe o PDF do edital e o prompt .txt.
           </li>
-          <li>Anexe o PDF do edital.</li>
-          <li>Cole o prompt curto (ou baixe o .txt) e envie.</li>
           <li>
-            Copie a resposta em texto (.txt) e cole ou envie o arquivo aqui →
-            Importar.
+            Peça ao Gemini para <strong className="font-medium text-zinc-800">produzir/baixar um .txt</strong>{" "}
+            (não uma parede de texto no chat).
+          </li>
+          <li>
+            <strong className="font-medium text-zinc-800">Anexar/colar .txt</strong>{" "}
+            da resposta aqui → Importar.
           </li>
         </ol>
       </div>
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-zinc-800">Prompt curto (.txt)</p>
+          <p className="text-sm font-medium text-zinc-800">Prompt (Baixar .txt)</p>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                downloadTxt(TRIAGEM_PROMPT_FILENAME, TRIAGEM_STUDIO_PROMPT)
+              }
+              className="rounded-md bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800"
+            >
+              Baixar .txt
+            </button>
             <button
               type="button"
               onClick={copyPrompt}
               className="rounded-md border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50"
             >
               {copied ? "Copiado!" : "Copiar"}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                downloadTxt(TRIAGEM_PROMPT_FILENAME, TRIAGEM_STUDIO_PROMPT)
-              }
-              className="rounded-md border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50"
-            >
-              Baixar .txt
             </button>
           </div>
         </div>
@@ -153,7 +159,7 @@ export function EditalJsonImportForm() {
         </pre>
         <details className="text-sm text-zinc-600">
           <summary className="cursor-pointer font-medium text-zinc-700">
-            Exemplo de texto esperado
+            Exemplo de .txt esperado
           </summary>
           <pre className="mt-2 overflow-auto rounded-lg border border-zinc-200 bg-white p-3 text-xs whitespace-pre-wrap">
             {TRIAGEM_TXT_EXAMPLE}
@@ -162,29 +168,26 @@ export function EditalJsonImportForm() {
       </div>
 
       <form onSubmit={onSubmit} className="space-y-3">
+        <p className="text-sm font-medium text-zinc-800">Anexar/colar .txt</p>
         <label className="block space-y-1">
-          <span className="text-sm font-medium text-zinc-800">
-            Colar texto da triagem
-          </span>
-          <textarea
-            required
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            rows={8}
-            placeholder="Cole aqui o texto (.txt) gerado pelo Gemini…"
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-800"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-zinc-800">
-            Ou enviar arquivo .txt
-          </span>
+          <span className="text-xs text-zinc-600">Anexar arquivo .txt da resposta</span>
           <input
             ref={fileRef}
             type="file"
             accept=".txt,text/plain"
             onChange={(e) => onPickTxt(e.target.files?.[0] ?? null)}
             className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:text-sky-800"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs text-zinc-600">Ou colar o conteúdo do .txt</span>
+          <textarea
+            required
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            rows={8}
+            placeholder="Cole aqui o conteúdo do .txt gerado pelo Gemini…"
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-800"
           />
         </label>
         <input
@@ -221,7 +224,7 @@ export function EditalJsonImportForm() {
           disabled={pending || !texto.trim()}
           className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
         >
-          {pending ? "Importando…" : "Importar texto"}
+          {pending ? "Importando…" : "Importar .txt"}
         </button>
       </form>
     </section>
