@@ -38,7 +38,9 @@ export function EditalJsonImportForm() {
     try {
       const tituloTrim = titulo.trim();
       if (!tituloTrim) {
-        throw new Error("Informe o título da prova — é o nome que aparece em Provas.");
+        throw new Error(
+          "Dê um nome ao perfil de estudos — não é opcional e será o nome em Provas.",
+        );
       }
 
       const data = new FormData();
@@ -149,19 +151,20 @@ export function EditalJsonImportForm() {
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                Título da prova <span className="text-red-600">*</span>
+              <span className="text-sm font-medium text-zinc-800">
+                Dê um nome aqui para o seu perfil de estudos para essa prova{" "}
+                <span className="text-red-600">*</span>
               </span>
               <input
                 type="text"
                 required
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
-                placeholder="Nome que vai aparecer em Provas"
+                placeholder="Ex.: TJSP Analista — 2026"
                 className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
               />
               <span className="text-xs text-zinc-500">
-                Obrigatório — é o nome listado na aba Provas.
+                Não é opcional — será o nome que aparece em Provas.
               </span>
             </label>
             {erro && <p className="text-sm text-red-600">{erro}</p>}

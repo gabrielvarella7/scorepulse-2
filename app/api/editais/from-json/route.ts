@@ -64,7 +64,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Título da prova obrigatório — é o nome que aparece na aba Provas.",
+            "Nome do perfil de estudos obrigatório — será o nome na aba Provas.",
         },
         { status: 400 },
       );
