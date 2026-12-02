@@ -9,17 +9,19 @@ const BASE =
 const MAX_SIZE = 50;
 
 type Ref = { id: number; nome: string };
+type MateriaApi = Ref & { topics?: Ref[] };
 
 type ApiQuestao = {
   id: number | string;
   enunciado?: string;
   ano?: number | null;
   nivel?: string | null;
+  nomeProva?: string | null;
   certoOuErrado?: boolean;
   textoBase?: { texto?: string | null } | null;
-  banca?: Ref | string | null;
-  materia?: Ref | null;
-  topico?: Ref | null;
+  banca?: Ref | { id?: number; nome?: string; label?: string } | string | null;
+  materia?: { id?: number; nome?: string; label?: string } | null;
+  topico?: { id?: number; nome?: string; label?: string } | null;
   options?: { key?: string; letra?: string; text?: string; texto?: string }[];
 };
 
@@ -67,18 +69,51 @@ function nomesParecidos(a: string, b: string): boolean {
   if (!na || !nb) return false;
   if (na === nb) return true;
   if (na.includes(nb) || nb.includes(na)) return true;
-  // CESPE ↔ CEBRASPE / CESPE / CEBRASPE
-  const tokensA = new Set(na.split(" ").filter(Boolean));
-  const tokensB = new Set(nb.split(" ").filter(Boolean));
+  const tokensA = new Set(na.split(" ").filter((t) => t.length > 2));
+  const tokensB = new Set(nb.split(" ").filter((t) => t.length > 2));
+  if (tokensA.size === 0 || tokensB.size === 0) return false;
   let overlap = 0;
   for (const t of tokensA) if (tokensB.has(t)) overlap += 1;
-  return overlap >= 1 && (overlap / Math.min(tokensA.size, tokensB.size) >= 0.5);
+  return overlap >= 1 && overlap / Math.min(tokensA.size, tokensB.size) >= 0.5;
 }
 
 function mapNivel(nivel?: string | null): NivelEscolaridade {
   const n = (nivel ?? "").toUpperCase();
-  if (n.includes("MEDIO") || n.includes("MÉDIO") || n === "MEDIO") return "MEDIO";
+  if (n.includes("MEDIO") || n.includes("MÉDIO")) return "MEDIO";
   return "SUPERIOR";
+}
+
+function asRef(raw: unknown): Ref | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as { id?: number; nome?: string; label?: string };
+  if (typeof o.id !== "number") return null;
+  const nome = o.label ?? o.nome;
+  if (!nome) return null;
+  return { id: o.id, nome };
+}
+
+function asRefList(data: unknown): Ref[] {
+  const arr = Array.isArray(data)
+    ? data
+    : Array.isArray((data as { content?: unknown })?.content)
+      ? ((data as { content: unknown[] }).content)
+      : [];
+  return arr.map(asRef).filter((r): r is Ref => Boolean(r));
+}
+
+function asMaterias(data: unknown): MateriaApi[] {
+  const arr = Array.isArray(data) ? data : [];
+  const out: MateriaApi[] = [];
+  for (const raw of arr) {
+    const base = asRef(raw);
+    if (!base) continue;
+    const topicsRaw = (raw as { topics?: unknown }).topics;
+    const topics = Array.isArray(topicsRaw)
+      ? topicsRaw.map(asRef).filter((t): t is Ref => Boolean(t))
+      : [];
+    out.push({ ...base, topics });
+  }
+  return out;
 }
 
 async function apiGet<T>(path: string, auth = true): Promise<T> {
@@ -102,74 +137,116 @@ async function apiGet<T>(path: string, auth = true): Promise<T> {
 }
 
 let bancasCache: Ref[] | null = null;
-let materiasCache: Ref[] | null = null;
+let materiasCache: MateriaApi[] | null = null;
 
 async function listBancas(): Promise<Ref[]> {
   if (bancasCache) return bancasCache;
-  const data = await apiGet<Ref[] | { content?: Ref[] }>("/bancas", false);
-  bancasCache = Array.isArray(data) ? data : (data.content ?? []);
+  try {
+    const data = await apiGet<unknown>("/bancas/em-uso", false);
+    bancasCache = asRefList(data);
+    if (bancasCache.length) return bancasCache;
+  } catch {
+    // fallback catalog
+  }
+  const data = await apiGet<unknown>("/bancas", false);
+  bancasCache = asRefList(data);
   return bancasCache;
 }
 
-async function listMaterias(): Promise<Ref[]> {
+async function listMaterias(): Promise<MateriaApi[]> {
   if (materiasCache) return materiasCache;
-  const data = await apiGet<Ref[] | { content?: Ref[] }>("/materias", false);
-  materiasCache = Array.isArray(data) ? data : (data.content ?? []);
+  const data = await apiGet<unknown>("/materias", false);
+  materiasCache = asMaterias(data);
   return materiasCache;
+}
+
+function melhorMatch(itens: Ref[], nome: string): Ref | undefined {
+  const exact = itens.find((i) => normalizeNome(i.nome) === normalizeNome(nome));
+  if (exact) return exact;
+  const ranked = itens
+    .map((i) => {
+      const a = normalizeNome(i.nome);
+      const b = normalizeNome(nome);
+      if (!nomesParecidos(i.nome, nome)) return null;
+      const score =
+        (a.includes(b) || b.includes(a) ? 2 : 0) +
+        a.split(" ").filter((t) => b.split(" ").includes(t) && t.length > 2)
+          .length;
+      return { i, score };
+    })
+    .filter(Boolean) as { i: Ref; score: number }[];
+  ranked.sort((x, y) => y.score - x.score);
+  return ranked[0]?.i;
 }
 
 async function resolveBancaId(bancaNome?: string): Promise<number | undefined> {
   if (!bancaNome?.trim()) return undefined;
   const bancas = await listBancas();
-  const hit = bancas.find((b) => nomesParecidos(b.nome, bancaNome));
-  return hit?.id;
+  return melhorMatch(bancas, bancaNome)?.id;
 }
 
-async function resolveMateriaTopicoFromAssunto(
-  assuntoId?: string,
-): Promise<{ materiaId?: number; topicoId?: number }> {
-  if (!assuntoId) return {};
-  const assunto = await prisma.assunto.findUnique({
-    where: { id: assuntoId },
-    include: { topico: { include: { materia: true } } },
-  });
-  if (!assunto) return {};
-
+async function resolveMateriaTopico(opts: {
+  assuntoId?: string;
+  materiaNome?: string;
+  assuntoNome?: string;
+  topicoNome?: string;
+}): Promise<{ materiaId?: number; topicoId?: number; materia?: string; topico?: string }> {
   const materias = await listMaterias();
-  const materiaLocal = assunto.topico.materia.nome;
-  const materia = materias.find((m) => nomesParecidos(m.nome, materiaLocal));
-  if (!materia) {
-    // fallback: try matching by assunto/tópico name against matérias
-    const byAssunto = materias.find(
-      (m) =>
-        nomesParecidos(m.nome, assunto.nome) ||
-        nomesParecidos(m.nome, assunto.topico.nome),
-    );
-    if (!byAssunto) return {};
-    return { materiaId: byAssunto.id };
+
+  let materiaNome = opts.materiaNome?.trim();
+  let assuntoNome = opts.assuntoNome?.trim();
+  let topicoNome = opts.topicoNome?.trim();
+
+  if (opts.assuntoId) {
+    const assunto = await prisma.assunto.findUnique({
+      where: { id: opts.assuntoId },
+      include: { topico: { include: { materia: true } } },
+    });
+    if (assunto) {
+      materiaNome = materiaNome || assunto.topico.materia.nome;
+      topicoNome = topicoNome || assunto.topico.nome;
+      assuntoNome = assuntoNome || assunto.nome;
+    }
   }
 
-  try {
-    const topicos = await apiGet<Ref[] | { content?: Ref[] }>(
-      `/materias/${materia.id}/topicos`,
-      false,
-    );
-    const list = Array.isArray(topicos) ? topicos : (topicos.content ?? []);
-    const topico =
-      list.find((t) => nomesParecidos(t.nome, assunto.nome)) ||
-      list.find((t) => nomesParecidos(t.nome, assunto.topico.nome));
-    return { materiaId: materia.id, topicoId: topico?.id };
-  } catch {
-    return { materiaId: materia.id };
+  if (!materiaNome && !assuntoNome && !topicoNome) return {};
+
+  const materia =
+    (materiaNome ? melhorMatch(materias, materiaNome) : undefined) ||
+    (assuntoNome ? melhorMatch(materias, assuntoNome) : undefined) ||
+    (topicoNome ? melhorMatch(materias, topicoNome) : undefined);
+
+  if (!materia) {
+    return { materia: materiaNome, topico: assuntoNome || topicoNome };
   }
+
+  const materiaFull =
+    materias.find((m) => m.id === materia.id) ??
+    ({ ...materia, topics: [] } satisfies MateriaApi);
+  const topics: Ref[] = materiaFull.topics ?? [];
+  const topico =
+    (assuntoNome ? melhorMatch(topics, assuntoNome) : undefined) ||
+    (topicoNome ? melhorMatch(topics, topicoNome) : undefined);
+
+  return {
+    materiaId: materia.id,
+    topicoId: topico?.id,
+    materia: materia.nome,
+    topico: topico?.nome ?? assuntoNome ?? topicoNome,
+  };
 }
 
 function mapQuestao(q: ApiQuestao): QuestaoDTO {
+  const bancaRef = typeof q.banca === "string" ? null : asRef(q.banca);
   const bancaNome =
-    typeof q.banca === "string" ? q.banca : (q.banca?.nome ?? "—");
-  const apoio = q.textoBase?.texto ? stripHtml(q.textoBase.texto) : "";
-  const enunciadoRaw = stripHtml(q.enunciado ?? "");
-  const enunciado = apoio ? `${apoio}\n\n${enunciadoRaw}` : enunciadoRaw;
+    typeof q.banca === "string"
+      ? q.banca
+      : (bancaRef?.nome ?? "—");
+  const materia = asRef(q.materia);
+  const topico = asRef(q.topico);
+  const textoAssociado = q.textoBase?.texto
+    ? stripHtml(q.textoBase.texto)
+    : null;
 
   const alternativas = (q.options ?? []).map((o) => {
     const letra = String(o.key ?? o.letra ?? "")
@@ -183,14 +260,18 @@ function mapQuestao(q: ApiQuestao): QuestaoDTO {
 
   return {
     id: String(q.id),
-    enunciado,
+    enunciado: stripHtml(q.enunciado ?? ""),
     banca: bancaNome,
     nivel: mapNivel(q.nivel),
     ano: typeof q.ano === "number" ? q.ano : null,
-    gabarito: "", // sob demanda via /gabarito
+    gabarito: "",
     explicacao: null,
     alternativas,
     fonte: "api",
+    materia: materia?.nome ?? null,
+    topico: topico?.nome ?? null,
+    nomeProva: q.nomeProva ?? null,
+    textoAssociado,
   };
 }
 
@@ -198,13 +279,16 @@ export async function buscarGabaritoApi(
   questaoId: string,
 ): Promise<{ resposta: string; anulada: boolean } | null> {
   if (!getApiKey()) return null;
-  const res = await fetch(`${BASE}/questoes/${encodeURIComponent(questaoId)}/gabarito`, {
-    headers: {
-      Accept: "application/json",
-      "x-api-key": getApiKey()!,
+  const res = await fetch(
+    `${BASE}/questoes/${encodeURIComponent(questaoId)}/gabarito`,
+    {
+      headers: {
+        Accept: "application/json",
+        "x-api-key": getApiKey()!,
+      },
+      cache: "no-store",
     },
-    cache: "no-store",
-  });
+  );
   if (res.status === 404) return null;
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -235,22 +319,29 @@ export class ApiDasQuestoesProvider implements QuestionProvider {
     });
 
     if (filtro.nivel) params.set("nivel", filtro.nivel);
+    if (filtro.ano) params.set("ano", filtro.ano);
 
     try {
       const bancaId = await resolveBancaId(filtro.banca);
       if (bancaId != null) params.set("bancaId", String(bancaId));
 
-      const { materiaId, topicoId } = await resolveMateriaTopicoFromAssunto(
-        filtro.assuntoId,
-      );
-      if (materiaId != null) params.set("materiaId", String(materiaId));
-      if (topicoId != null) params.set("topicoId", String(topicoId));
+      const resolved = await resolveMateriaTopico({
+        assuntoId: filtro.assuntoId,
+        materiaNome: filtro.materia,
+        assuntoNome: filtro.assunto,
+        topicoNome: filtro.topico,
+      });
+      if (resolved.materiaId != null) {
+        params.set("materiaId", String(resolved.materiaId));
+      }
+      if (resolved.topicoId != null) {
+        params.set("topicoId", String(resolved.topicoId));
+      }
     } catch {
-      // filtros auxiliares são best-effort; listagem ainda funciona
+      // best-effort filters
     }
 
     const data = await apiGet<ListaResposta>(`/questoes?${params.toString()}`);
-    const items = data.content ?? [];
-    return items.map(mapQuestao);
+    return (data.content ?? []).map(mapQuestao);
   }
 }

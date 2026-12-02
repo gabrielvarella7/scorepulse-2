@@ -151,7 +151,7 @@ export default async function ConteudoProgramaticoPage({
                                 </span>
                               </span>
                               <Link
-                                href={`/questoes?assunto_id=${a.id}&banca=${encodeURIComponent(cargo.edital.banca ?? "")}&nivel=${cargo.nivel}`}
+                                href={`/questoes?assunto_id=${a.id}&materia=${encodeURIComponent(m.nome)}&topico=${encodeURIComponent(t.nome)}&assunto=${encodeURIComponent(a.nome)}&banca=${encodeURIComponent(cargo.edital.banca ?? "")}&nivel=${cargo.nivel}`}
                                 className="rounded-lg bg-sky-700 px-3 py-1 text-xs font-medium text-white hover:bg-sky-800"
                               >
                                 Praticar

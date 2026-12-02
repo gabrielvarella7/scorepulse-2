@@ -36,11 +36,12 @@ export class DbQuestionProvider implements QuestionProvider {
     });
 
     if (rows.length === 0) {
-      const mock = await new MockQuestionProvider().buscar({
+      // Sem vínculo no banco: mock só se houver contexto de matéria/assunto,
+      // para o Praticar não cair em questões de outro tema.
+      return new MockQuestionProvider().buscar({
         ...filtro,
         limit: take,
       });
-      return mock.map((q) => ({ ...q, fonte: "mock" as const }));
     }
 
     return rows.map(
@@ -57,14 +58,29 @@ export class DbQuestionProvider implements QuestionProvider {
           texto: a.texto,
         })),
         fonte: "db",
+        materia: null,
+        topico: null,
+        nomeProva: null,
+        textoAssociado: null,
       }),
     );
   }
 }
 
-export function getQuestionProvider(): QuestionProvider {
-  if (hasApiDasQuestoesKey()) {
-    return new ApiDasQuestoesProvider();
+class PreferApiQuestionProvider implements QuestionProvider {
+  async buscar(filtro: QuestaoFiltro): Promise<QuestaoDTO[]> {
+    if (hasApiDasQuestoesKey()) {
+      try {
+        const api = await new ApiDasQuestoesProvider().buscar(filtro);
+        if (api.length > 0) return api;
+      } catch {
+        // cai no banco/mock
+      }
+    }
+    return new DbQuestionProvider().buscar(filtro);
   }
-  return new DbQuestionProvider();
+}
+
+export function getQuestionProvider(): QuestionProvider {
+  return new PreferApiQuestionProvider();
 }
