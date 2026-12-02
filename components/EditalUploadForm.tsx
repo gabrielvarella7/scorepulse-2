@@ -64,7 +64,7 @@ export function EditalUploadForm({
         `${titulo}: triagem ok (${nCargos} cargo${nCargos === 1 ? "" : "s"}). Confirme abaixo — não use o bloco de demonstração (seed).`,
       );
       const id = typeof json.id === "string" ? json.id : null;
-      router.replace(id ? `/editais?novo=${id}` : "/editais");
+      router.replace(id ? `/?novo=${id}` : "/");
       router.refresh();
       if (id) {
         queueMicrotask(() => {
@@ -103,7 +103,8 @@ export function EditalUploadForm({
       <input
         type="text"
         name="titulo"
-        placeholder="Título (opcional)"
+        placeholder="Nome do perfil de estudos (obrigatório — aparece em Provas)"
+        required
         className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
       />
       {erro && <p className="text-sm text-red-600">{erro}</p>}

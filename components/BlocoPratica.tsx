@@ -2,18 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-
-type Alternativa = { letra: string; texto: string };
-type Questao = {
-  id: string;
-  enunciado: string;
-  banca: string;
-  nivel: string;
-  ano: number | null;
-  gabarito: string;
-  explicacao: string | null;
-  alternativas: Alternativa[];
-};
+import { QuestaoCard, type QuestaoCardData } from "@/components/QuestaoCard";
 
 export function BlocoPratica({
   questoes,
@@ -21,32 +10,39 @@ export function BlocoPratica({
   banca,
   nivel,
 }: {
-  questoes: Questao[];
+  questoes: QuestaoCardData[];
   assuntoId?: string;
   banca?: string;
   nivel?: string;
 }) {
   const router = useRouter();
-  const [respostas, setRespostas] = useState<Record<string, string>>({});
-  const [finalizado, setFinalizado] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [resolvidas, setResolvidas] = useState<
+    Record<string, { escolha: string; gabarito: string; acertou: boolean }>
+  >({});
+  const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const [blocoSalvo, setBlocoSalvo] = useState(false);
 
-  const resultado = useMemo(() => {
-    let acertos = 0;
-    for (const q of questoes) {
-      if (respostas[q.id] === q.gabarito) acertos += 1;
-    }
-    return { acertos, erros: questoes.length - acertos, total: questoes.length };
-  }, [questoes, respostas]);
+  const stats = useMemo(() => {
+    const values = Object.values(resolvidas);
+    const acertos = values.filter((v) => v.acertou).length;
+    return {
+      feitas: values.length,
+      total: questoes.length,
+      acertos,
+      erros: values.length - acertos,
+    };
+  }, [resolvidas, questoes.length]);
 
-  async function finalizar() {
+  async function salvarBloco() {
     if (!assuntoId) {
-      setFinalizado(true);
-      setMensagem("Bloco finalizado (sem assunto_id — não salvo).");
+      setMensagem(
+        `Bloco: ${stats.acertos}/${stats.feitas} acertos (sem assunto — não salvo).`,
+      );
+      setBlocoSalvo(true);
       return;
     }
-    setPending(true);
+    setSalvando(true);
     setMensagem(null);
     try {
       const res = await fetch("/api/blocos", {
@@ -56,106 +52,77 @@ export function BlocoPratica({
           assuntoId,
           banca: banca || null,
           nivel: nivel || null,
-          totalQuestoes: resultado.total,
-          acertos: resultado.acertos,
-          erros: resultado.erros,
+          totalQuestoes: stats.feitas,
+          acertos: stats.acertos,
+          erros: stats.erros,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Falha ao salvar bloco");
-      setFinalizado(true);
-      setMensagem(
-        `Bloco salvo: ${resultado.acertos}/${resultado.total} acertos.`,
-      );
+      setBlocoSalvo(true);
+      setMensagem(`Bloco salvo: ${stats.acertos}/${stats.feitas} acertos.`);
       router.refresh();
     } catch (err) {
       setMensagem(err instanceof Error ? err.message : "Erro");
     } finally {
-      setPending(false);
+      setSalvando(false);
     }
   }
 
   if (questoes.length === 0) {
-    return <p className="text-zinc-600">Nenhuma questão encontrada.</p>;
+    return (
+      <p className="rounded-xl border border-dashed border-zinc-300 bg-white px-4 py-8 text-center text-zinc-600">
+        Nenhuma questão encontrada com esses filtros.
+      </p>
+    );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600">
+        <span>
+          {stats.feitas}/{stats.total} respondidas
+          {stats.feitas > 0
+            ? ` · ${stats.acertos} certas · ${stats.erros} erradas`
+            : ""}
+        </span>
+      </div>
+
       {questoes.map((q, idx) => (
-        <article
+        <QuestaoCard
           key={q.id}
-          className="rounded-xl border border-zinc-200 bg-white p-4"
-        >
-          <p className="text-xs text-zinc-500">
-            Questão {idx + 1} · {q.banca}
-            {q.ano ? ` · ${q.ano}` : ""} · {q.nivel}
-          </p>
-          <p className="mt-2 font-medium text-zinc-900">{q.enunciado}</p>
-          <ul className="mt-3 space-y-2">
-            {q.alternativas.map((a) => {
-              const selected = respostas[q.id] === a.letra;
-              const showGabarito = finalizado;
-              const correta = a.letra === q.gabarito;
-              return (
-                <li key={a.letra}>
-                  <label
-                    className={`flex cursor-pointer gap-2 rounded-lg border px-3 py-2 text-sm ${
-                      selected ? "border-sky-500 bg-sky-50" : "border-zinc-200"
-                    } ${
-                      showGabarito && correta
-                        ? "border-emerald-500 bg-emerald-50"
-                        : ""
-                    } ${
-                      showGabarito && selected && !correta
-                        ? "border-red-400 bg-red-50"
-                        : ""
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={q.id}
-                      value={a.letra}
-                      disabled={finalizado}
-                      checked={selected}
-                      onChange={() =>
-                        setRespostas((prev) => ({ ...prev, [q.id]: a.letra }))
-                      }
-                      className="mt-0.5"
-                    />
-                    <span>
-                      <strong>{a.letra})</strong> {a.texto}
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-          {finalizado && q.explicacao && (
-            <p className="mt-3 text-sm text-zinc-600">{q.explicacao}</p>
-          )}
-        </article>
+          questao={q}
+          index={idx + 1}
+          onResolved={(payload) => {
+            setResolvidas((prev) => ({
+              ...prev,
+              [payload.id]: {
+                escolha: payload.escolha,
+                gabarito: payload.gabarito,
+                acertou: payload.acertou,
+              },
+            }));
+          }}
+        />
       ))}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-4">
         <button
           type="button"
-          disabled={
-            pending ||
-            finalizado ||
-            Object.keys(respostas).length < questoes.length
-          }
-          onClick={finalizar}
-          className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-50"
+          disabled={salvando || blocoSalvo || stats.feitas === 0}
+          onClick={salvarBloco}
+          className="rounded-md bg-zinc-800 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-900 disabled:opacity-50"
         >
-          {pending ? "Salvando…" : "Finalizar Bloco"}
+          {salvando
+            ? "Salvando…"
+            : blocoSalvo
+              ? "Bloco salvo"
+              : "Finalizar bloco"}
         </button>
-        {finalizado && (
-          <span className="text-sm text-zinc-700">
-            Resultado: {resultado.acertos} acertos · {resultado.erros} erros
-          </span>
-        )}
+        {mensagem ? (
+          <span className="text-sm text-zinc-600">{mensagem}</span>
+        ) : null}
       </div>
-      {mensagem && <p className="text-sm text-zinc-600">{mensagem}</p>}
     </div>
   );
 }

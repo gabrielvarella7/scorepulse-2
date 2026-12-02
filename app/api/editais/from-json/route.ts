@@ -7,6 +7,7 @@ import {
   persistTriagemEdital,
   unwrapJsonText,
 } from "@/lib/editais/persist-triagem";
+import { getUploadsDir } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
             : body.json;
       } else {
         return NextResponse.json(
-          { error: "Envie o texto (.txt) da triagem" },
+          { error: "Envie o texto da triagem" },
           { status: 400 },
         );
       }
@@ -59,12 +60,22 @@ export async function POST(request: Request) {
       }
     }
 
+    if (!titulo) {
+      return NextResponse.json(
+        {
+          error:
+            "Nome do perfil de estudos obrigatório — será o nome na aba Provas.",
+        },
+        { status: 400 },
+      );
+    }
+
     const triagem = parseTriagemJson(jsonRaw);
 
     let arquivoNome = "import-json.json";
     let arquivoPath = "uploads/import-json.json";
     if (arquivo) {
-      const uploadsDir = path.join(process.cwd(), "uploads");
+      const uploadsDir = getUploadsDir();
       await mkdir(uploadsDir, { recursive: true });
       const safeName = arquivo.name.replace(/[^\w.\-]+/g, "_");
       arquivoNome = arquivo.name;

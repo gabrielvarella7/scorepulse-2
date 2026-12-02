@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  ESTRUTURA_PROMPT_FILENAME,
   ESTRUTURA_STUDIO_PROMPT,
   GEMINI_STUDIO_URL,
 } from "@/lib/editais/triagem-prompt";
@@ -16,16 +15,6 @@ type Cargo = {
   selecionado: boolean;
 };
 
-function downloadTxt(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 export function CargoSelect({
   editalId,
   cargos,
@@ -36,7 +25,6 @@ export function CargoSelect({
   banca?: string | null;
 }) {
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [textoCargoId, setTextoCargoId] = useState<string | null>(null);
@@ -63,17 +51,9 @@ Banca: ${banca ?? "não informada"}`;
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setErro("Não foi possível copiar. Use Baixar .txt.");
-    }
-  }
-
-  async function onPickTxt(file: File | null) {
-    if (!file) return;
-    try {
-      setTexto(await file.text());
-      setErro(null);
-    } catch {
-      setErro("Não foi possível ler o arquivo .txt.");
+      setErro(
+        "Não foi possível copiar. Selecione o texto da caixa e copie manualmente.",
+      );
     }
   }
 
@@ -87,7 +67,7 @@ Banca: ${banca ?? "não informada"}`;
         body: JSON.stringify({ cargoId, text: texto }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Falha ao importar o .txt");
+      if (!res.ok) throw new Error(json.error ?? "Falha ao importar a resposta");
       const dest =
         typeof json.redirectTo === "string"
           ? json.redirectTo
@@ -103,9 +83,7 @@ Banca: ${banca ?? "não informada"}`;
 
   return (
     <div className="space-y-3">
-      <p className="text-sm font-medium text-zinc-700">
-        Confirmar cargo (etapa 2 — estruturação da árvore)
-      </p>
+      <p className="text-sm font-medium text-zinc-700">Selecionar cargo</p>
       <ul className="space-y-2">
         {cargos.map((c) => (
           <li
@@ -128,24 +106,23 @@ Banca: ${banca ?? "não informada"}`;
                 setTextoCargoId(c.id);
                 setErro(null);
                 setTexto("");
-                if (fileRef.current) fileRef.current.value = "";
               }}
-              className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs text-sky-900 hover:bg-sky-100 disabled:opacity-50"
+              className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-medium text-sky-900 hover:bg-sky-100 disabled:opacity-50"
             >
-              Anexar/colar .txt
+              Selecionar cargo
             </button>
           </li>
         ))}
       </ul>
 
       {textoCargoId && activeCargo ? (
-        <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50/50 p-3">
-          <p className="text-sm font-medium text-zinc-800">
-            Estrutura via .txt — {activeCargo.nome}
-          </p>
-          <p className="text-xs text-zinc-600">
-            <strong className="font-medium text-zinc-800">Baixar .txt</strong> do
-            prompt →{" "}
+        <div className="space-y-3 rounded-lg border border-sky-200 bg-white p-4">
+          <h3 className="text-base font-semibold text-zinc-900">
+            Importar Conteúdo Programático —{" "}
+            <span className="text-sky-800">{activeCargo.nome}</span>
+          </h3>
+          <p className="text-sm text-zinc-700">
+            Vá de novo ao{" "}
             <a
               href={GEMINI_STUDIO_URL}
               target="_blank"
@@ -154,53 +131,34 @@ Banca: ${banca ?? "não informada"}`;
             >
               Gemini
             </a>{" "}
-            + PDF → Gemini deve <strong className="font-medium text-zinc-800">produzir/baixar um .txt</strong>{" "}
-            (não parede de texto) →{" "}
-            <strong className="font-medium text-zinc-800">Anexar/colar .txt</strong>{" "}
-            abaixo.
+            + PDF e copie e cole na caixa principal o texto abaixo:
           </p>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-zinc-700">Prompt (Baixar .txt)</p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  downloadTxt(ESTRUTURA_PROMPT_FILENAME, estruturaPrompt)
-                }
-                className="rounded-md bg-sky-700 px-2 py-1 text-xs font-medium text-white hover:bg-sky-800"
-              >
-                Baixar .txt
-              </button>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                Texto para o Gemini
+              </p>
               <button
                 type="button"
                 onClick={copyPrompt}
-                className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs"
+                className="rounded-md bg-sky-700 px-2 py-1 text-xs font-medium text-white hover:bg-sky-800"
               >
                 {copied ? "Copiado!" : "Copiar"}
               </button>
             </div>
+            <pre className="max-h-40 overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs whitespace-pre-wrap text-zinc-800">
+              {estruturaPrompt}
+            </pre>
           </div>
-          <pre className="max-h-28 overflow-auto rounded border border-zinc-200 bg-white p-2 text-[11px] whitespace-pre-wrap text-zinc-700">
-            {estruturaPrompt}
-          </pre>
-          <p className="text-xs font-medium text-zinc-800">Anexar/colar .txt</p>
           <label className="block space-y-1">
-            <span className="text-[11px] text-zinc-600">Anexar arquivo .txt da resposta</span>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".txt,text/plain"
-              onChange={(e) => onPickTxt(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-zinc-700 file:mr-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2 file:py-1 file:text-sky-800"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[11px] text-zinc-600">Ou colar o conteúdo do .txt</span>
+            <span className="text-sm font-medium text-zinc-800">
+              Cole abaixo o que o Gemini te enviou
+            </span>
             <textarea
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
-              rows={7}
-              placeholder="Cole aqui o conteúdo do .txt da árvore…"
+              rows={8}
+              placeholder="Cole aqui a resposta do Gemini…"
               className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
             />
           </label>
@@ -209,15 +167,15 @@ Banca: ${banca ?? "não informada"}`;
               type="button"
               disabled={!!pending || !texto.trim()}
               onClick={() => importarTexto(textoCargoId)}
-              className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800 disabled:opacity-60"
+              className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
             >
-              {pending === textoCargoId ? "Importando…" : "Importar .txt"}
+              {pending === textoCargoId ? "Importando…" : "Importar"}
             </button>
             <Link
-              href="/"
-              className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-100"
+              href="/editais"
+              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:border-sky-600"
             >
-              Ver panorama
+              Ver provas
             </Link>
           </div>
         </div>

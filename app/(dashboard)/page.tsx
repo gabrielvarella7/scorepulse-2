@@ -1,108 +1,97 @@
 import Link from "next/link";
+import { CargoSelect } from "@/components/CargoSelect";
+import { EditalJsonImportForm } from "@/components/EditalJsonImportForm";
 import { prisma } from "@/lib/prisma";
-import { formatPercent, prioridadeEstudo, taxaAcerto } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
-  const editais = await prisma.edital.count();
-  const assuntos = await prisma.assunto.findMany({
-    include: {
-      blocos: true,
-      topico: { include: { materia: true } },
-    },
-  });
+type SearchParams = Promise<{
+  novo?: string;
+}>;
 
-  const prioridades = assuntos
-    .map((a) => {
-      const taxa = taxaAcerto(a.blocos);
-      const score = prioridadeEstudo({
-        peso: a.topico.materia.peso,
-        altaIncidencia: a.altaIncidencia,
-        taxa,
-      });
-      return {
-        id: a.id,
-        nome: a.nome,
-        materia: a.topico.materia.nome,
-        altaIncidencia: a.altaIncidencia,
-        taxa,
-        score,
-      };
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 8);
+export default async function NovaProvaPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const params = await searchParams;
+  const novoId = typeof params.novo === "string" ? params.novo : null;
+
+  const novoEdital = novoId
+    ? await prisma.edital.findUnique({
+        where: { id: novoId },
+        include: { cargos: { orderBy: { nome: "asc" } } },
+      })
+    : null;
+
+  const mostrandoTriagem = Boolean(novoEdital);
 
   return (
     <div className="space-y-8">
-      <section>
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
-          Relatório de estudos
-        </h1>
-        <p className="mt-2 max-w-2xl text-zinc-600">
-          Priorize assuntos com alto peso, alta incidência e taxa de acerto abaixo
-          de 70%.
-        </p>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <p className="text-sm text-zinc-500">Editais</p>
-          <p className="text-2xl font-semibold">{editais}</p>
-        </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <p className="text-sm text-zinc-500">Assuntos</p>
-          <p className="text-2xl font-semibold">{assuntos.length}</p>
-        </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <p className="text-sm text-zinc-500">Atalhos</p>
-          <div className="mt-1 flex flex-col gap-1 text-sm">
-            <Link href="/editais" className="text-sky-700 hover:underline">
-              Novo edital
-            </Link>
-            <Link href="/arvore" className="text-sky-700 hover:underline">
-              Ver árvore
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-xl font-semibold text-zinc-900">Prioridades</h2>
-        {prioridades.length === 0 ? (
-          <p className="mt-3 text-zinc-600">
-            Nenhum assunto ainda. Faça o upload de um edital ou rode o seed.
-          </p>
-        ) : (
-          <ul className="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white">
-            {prioridades.map((p) => (
-              <li
-                key={p.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+      <section className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
+            Nova prova
+          </h1>
+          {!mostrandoTriagem ? (
+            <p className="mt-2 text-zinc-600">
+              Baixe o PDF da banca, anexe no{" "}
+              <a
+                href="https://gemini.google.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-sky-800 underline underline-offset-2"
               >
-                <div>
-                  <p className="font-medium text-zinc-900">{p.nome}</p>
-                  <p className="text-sm text-zinc-500">
-                    {p.materia}
-                    {p.altaIncidencia ? " · Alta incidência" : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-4 text-sm">
-                  <span className="text-zinc-600">
-                    Acerto: {formatPercent(p.taxa)}
-                  </span>
-                  <Link
-                    href={`/questoes?assunto_id=${p.id}`}
-                    className="rounded-lg bg-sky-700 px-3 py-1.5 font-medium text-white hover:bg-sky-800"
-                  >
-                    Praticar
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+                Gemini
+              </a>
+              , cole o código, e depois cole a resposta aqui.
+            </p>
+          ) : (
+            <p className="mt-2 text-zinc-600">
+              Triagem pronta — selecione o cargo para importar o Conteúdo
+              Programático.
+            </p>
+          )}
+        </div>
+        {mostrandoTriagem ? (
+          <Link
+            href="/"
+            className="rounded-lg border border-sky-300 bg-white px-3 py-1.5 text-sm font-medium text-sky-900 hover:bg-sky-50"
+          >
+            Nova prova
+          </Link>
+        ) : null}
       </section>
+
+      {!mostrandoTriagem ? <EditalJsonImportForm /> : null}
+
+      {novoEdital ? (
+        <section
+          id={`edital-${novoEdital.id}`}
+          className="scroll-mt-24 space-y-3 rounded-xl border-2 border-sky-500 bg-sky-50/40 p-4"
+        >
+          <div>
+            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-sky-700">
+              Triagem pronta — confirme o cargo desta prova
+            </p>
+            <h2 className="font-semibold text-zinc-900">{novoEdital.titulo}</h2>
+            <p className="text-sm text-zinc-500">
+              {novoEdital.banca ?? "Banca n/d"} · status: {novoEdital.status}
+            </p>
+          </div>
+          {novoEdital.cargos.length > 0 ? (
+            <div className="border-t border-sky-100 pt-3">
+              <CargoSelect
+                editalId={novoEdital.id}
+                cargos={novoEdital.cargos}
+                banca={novoEdital.banca}
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-amber-700">Nenhum cargo na triagem.</p>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

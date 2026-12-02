@@ -9,7 +9,7 @@ type SearchParams = Promise<{
   cargoId?: string;
 }>;
 
-export default async function ArvorePage({
+export default async function ConteudoProgramaticoPage({
   searchParams,
 }: {
   searchParams: SearchParams;
@@ -41,7 +41,9 @@ export default async function ArvorePage({
         where: {
           selecionado: true,
           ...(params.editalId ? { editalId: params.editalId } : {}),
+          materias: { some: {} },
         },
+        orderBy: { updatedAt: "desc" },
         include: {
           edital: true,
           materias: {
@@ -61,16 +63,22 @@ export default async function ArvorePage({
         },
       });
 
-  if (!cargo) {
+  if (!cargo || cargo.materias.length === 0) {
     return (
       <div className="space-y-4">
-        <h1 className="text-3xl font-semibold">Árvore de estudos</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
+          Conteúdo Programático
+        </h1>
         <p className="text-zinc-600">
-          Nenhum cargo selecionado.{" "}
+          Ainda não há conteúdo estruturado. Importe uma prova em{" "}
+          <Link href="/" className="text-sky-700 hover:underline">
+            Nova prova
+          </Link>
+          , selecione o cargo e importe o conteúdo — ou abra pela aba{" "}
           <Link href="/editais" className="text-sky-700 hover:underline">
-            Vá em Editais
-          </Link>{" "}
-          , envie um PDF e confirme um cargo (ou rode o seed).
+            Provas
+          </Link>
+          .
         </p>
       </div>
     );
@@ -80,7 +88,7 @@ export default async function ArvorePage({
     <div className="space-y-6">
       <section>
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
-          Árvore de estudos
+          Conteúdo Programático
         </h1>
         <p className="mt-2 text-zinc-600">
           {cargo.edital.titulo} · {cargo.nome}
@@ -143,7 +151,7 @@ export default async function ArvorePage({
                                 </span>
                               </span>
                               <Link
-                                href={`/questoes?assunto_id=${a.id}&banca=${encodeURIComponent(cargo.edital.banca ?? "")}&nivel=${cargo.nivel}`}
+                                href={`/questoes?assunto_id=${a.id}&materia=${encodeURIComponent(m.nome)}&topico=${encodeURIComponent(t.nome)}&assunto=${encodeURIComponent(a.nome)}&banca=${encodeURIComponent(cargo.edital.banca ?? "")}&nivel=${cargo.nivel}`}
                                 className="rounded-lg bg-sky-700 px-3 py-1 text-xs font-medium text-white hover:bg-sky-800"
                               >
                                 Praticar

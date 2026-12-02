@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import type { QuestaoDTO, QuestaoFiltro, QuestionProvider } from "./types";
 import { MockQuestionProvider } from "./mock";
+import {
+  ApiDasQuestoesProvider,
+  hasApiDasQuestoesKey,
+} from "./api-das-questoes";
 
 /**
  * Provider baseado no banco (seed). Fallback para mock se vazio.
@@ -14,7 +18,6 @@ export class DbQuestionProvider implements QuestionProvider {
     } = {};
 
     if (filtro.banca) {
-      // SQLite não tem mode insensitive nativo no Prisma; filtro case-sensitive
       where.banca = { equals: filtro.banca };
     }
     if (filtro.nivel) {
@@ -24,14 +27,21 @@ export class DbQuestionProvider implements QuestionProvider {
       where.assuntos = { some: { assuntoId: filtro.assuntoId } };
     }
 
+    const take = Math.min(Math.max(filtro.limit ?? 20, 1), 50);
+
     const rows = await prisma.questao.findMany({
       where,
       include: { alternativas: { orderBy: { letra: "asc" } } },
-      take: filtro.limit ?? 20,
+      take,
     });
 
     if (rows.length === 0) {
-      return new MockQuestionProvider().buscar(filtro);
+      // Sem vínculo no banco: mock só se houver contexto de matéria/assunto,
+      // para o Praticar não cair em questões de outro tema.
+      return new MockQuestionProvider().buscar({
+        ...filtro,
+        limit: take,
+      });
     }
 
     return rows.map(
@@ -47,11 +57,30 @@ export class DbQuestionProvider implements QuestionProvider {
           letra: a.letra,
           texto: a.texto,
         })),
+        fonte: "db",
+        materia: null,
+        topico: null,
+        nomeProva: null,
+        textoAssociado: null,
       }),
     );
   }
 }
 
+class PreferApiQuestionProvider implements QuestionProvider {
+  async buscar(filtro: QuestaoFiltro): Promise<QuestaoDTO[]> {
+    if (hasApiDasQuestoesKey()) {
+      try {
+        const api = await new ApiDasQuestoesProvider().buscar(filtro);
+        if (api.length > 0) return api;
+      } catch {
+        // cai no banco/mock
+      }
+    }
+    return new DbQuestionProvider().buscar(filtro);
+  }
+}
+
 export function getQuestionProvider(): QuestionProvider {
-  return new DbQuestionProvider();
+  return new PreferApiQuestionProvider();
 }

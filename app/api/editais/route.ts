@@ -9,6 +9,7 @@ import {
   missingLlmKeyHint,
 } from "@/lib/llm/provider";
 import { triarEditalPdf } from "@/lib/llm/triagem";
+import { getUploadsDir } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -26,6 +27,20 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const arquivo = form.get("arquivo");
     const tituloForm = form.get("titulo");
+    const titulo =
+      typeof tituloForm === "string" && tituloForm.trim()
+        ? tituloForm.trim()
+        : "";
+
+    if (!titulo) {
+      return NextResponse.json(
+        {
+          error:
+            "Título da prova obrigatório — é o nome que aparece na aba Provas.",
+        },
+        { status: 400 },
+      );
+    }
 
     if (!(arquivo instanceof File)) {
       return NextResponse.json(
@@ -50,7 +65,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "PDF vazio" }, { status: 400 });
     }
 
-    const uploadsDir = path.join(process.cwd(), "uploads");
+    const uploadsDir = getUploadsDir();
     await mkdir(uploadsDir, { recursive: true });
     const safeName = arquivo.name.replace(/[^\w.\-]+/g, "_");
     const arquivoPath = path.join(uploadsDir, `${Date.now()}-${safeName}`);
@@ -62,7 +77,7 @@ export async function POST(request: Request) {
 
     const edital = await persistTriagemEdital({
       triagem,
-      titulo: typeof tituloForm === "string" ? tituloForm : undefined,
+      titulo,
       arquivoNome: arquivo.name,
       arquivoPath,
       textoExtraido,

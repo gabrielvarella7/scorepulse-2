@@ -24,6 +24,7 @@ export function unwrapJsonText(text: string): unknown {
 
 export async function persistTriagemEdital(opts: {
   triagem: TriagemNormalizada;
+  /** Display name in Provas — preferred over triagem.titulo when set. */
   titulo?: string | null;
   arquivoNome?: string;
   arquivoPath?: string;
@@ -33,7 +34,7 @@ export async function persistTriagemEdital(opts: {
     (opts.titulo && opts.titulo.trim()) ||
     opts.triagem.titulo ||
     opts.arquivoNome ||
-    "Edital importado";
+    "Prova importada";
 
   return prisma.edital.create({
     data: {
