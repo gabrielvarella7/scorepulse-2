@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ExcluirEditalButton } from "@/components/ExcluirEditalButton";
 import { isEditalDemo } from "@/lib/editais/demo";
 import { prisma } from "@/lib/prisma";
+import { formatPercent, taxaAcerto } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,16 @@ export default async function EditaisPage() {
       cargos: {
         orderBy: { nome: "asc" },
         include: {
-          _count: { select: { materias: true } },
+          materias: {
+            orderBy: { ordem: "asc" },
+            include: {
+              topicos: {
+                include: {
+                  assuntos: { include: { blocos: true } },
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -68,7 +78,8 @@ export default async function EditaisPage() {
           <ul className="space-y-4">
             {reais.map((e) => {
               const selecionado = e.cargos.find((c) => c.selecionado);
-              const nMaterias = selecionado?._count.materias ?? 0;
+              const materias = selecionado?.materias ?? [];
+              const estruturado = materias.length > 0;
               return (
                 <li
                   key={e.id}
@@ -80,12 +91,16 @@ export default async function EditaisPage() {
                         {e.titulo}
                       </h2>
                       <p className="mt-1 text-sm text-zinc-500">
-                        {e.banca ?? "Banca n/d"} · {statusLabel(e.status)} ·{" "}
-                        {formatDate(e.createdAt)}
+                        {e.banca ?? "Banca n/d"}
+                        {selecionado ? ` · ${selecionado.nome}` : ""}
+                        {selecionado
+                          ? ` · ${selecionado.nivel === "SUPERIOR" ? "Superior" : "Médio"}`
+                          : ""}{" "}
+                        · {statusLabel(e.status)} · {formatDate(e.createdAt)}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {selecionado && nMaterias > 0 ? (
+                      {estruturado && selecionado ? (
                         <Link
                           href={`/arvore?editalId=${e.id}&cargoId=${selecionado.id}`}
                           className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800"
@@ -103,47 +118,51 @@ export default async function EditaisPage() {
                       <ExcluirEditalButton editalId={e.id} titulo={e.titulo} />
                     </div>
                   </div>
-                  <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-                    <div>
-                      <dt className="text-zinc-500">Arquivo</dt>
-                      <dd className="font-medium text-zinc-800">
-                        {e.arquivoNome}
-                      </dd>
+
+                  {estruturado ? (
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {materias.map((m, idx) => {
+                        const blocos = m.topicos.flatMap((t) =>
+                          t.assuntos.flatMap((a) => a.blocos),
+                        );
+                        const media = taxaAcerto(blocos);
+                        const mediaLabel = formatPercent(media);
+                        const mediaTone =
+                          media === null
+                            ? "text-zinc-400"
+                            : media >= 0.7
+                              ? "text-emerald-700"
+                              : "text-rose-600";
+                        return (
+                          <div
+                            key={m.id}
+                            className="rounded-lg border border-zinc-200 bg-zinc-50/80 px-3 py-3"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-sm font-semibold text-zinc-900">
+                                {idx + 1} — {m.nome}
+                              </p>
+                              <p
+                                className={`text-lg font-semibold leading-none ${mediaTone}`}
+                              >
+                                {mediaLabel}
+                              </p>
+                            </div>
+                            <p className="mt-1 text-xs text-zinc-500">
+                              peso {m.peso}
+                              {m.qtdQuestoes != null
+                                ? ` · ${m.qtdQuestoes} q.`
+                                : ""}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
-                    <div>
-                      <dt className="text-zinc-500">Cargos</dt>
-                      <dd className="font-medium text-zinc-800">
-                        {e.cargos.length}
-                        {selecionado ? ` · ${selecionado.nome}` : ""}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-zinc-500">Nível</dt>
-                      <dd className="font-medium text-zinc-800">
-                        {selecionado
-                          ? selecionado.nivel === "SUPERIOR"
-                            ? "Superior"
-                            : "Médio"
-                          : "—"}
-                      </dd>
-                    </div>
-                  </dl>
-                  {e.cargos.length > 0 ? (
-                    <ul className="mt-3 flex flex-wrap gap-2 text-xs text-zinc-600">
-                      {e.cargos.map((c) => (
-                        <li
-                          key={c.id}
-                          className={
-                            c.selecionado
-                              ? "rounded-full bg-sky-100 px-2.5 py-1 text-sky-900"
-                              : "rounded-full bg-zinc-100 px-2.5 py-1"
-                          }
-                        >
-                          {c.nome}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
+                  ) : (
+                    <p className="mt-3 text-sm text-zinc-500">
+                      Sem matérias ainda — continue a triagem / estruturação.
+                    </p>
+                  )}
                 </li>
               );
             })}
@@ -173,9 +192,7 @@ export default async function EditaisPage() {
                     <div>
                       <h3 className="font-medium text-zinc-800">{e.titulo}</h3>
                       <p className="text-sm text-zinc-500">
-                        {e.banca ?? "Banca n/d"} · {statusLabel(e.status)} ·{" "}
-                        {e.cargos.length} cargo
-                        {e.cargos.length === 1 ? "" : "s"}
+                        {e.banca ?? "Banca n/d"} · {statusLabel(e.status)}
                         {selecionado ? ` · ${selecionado.nome}` : ""}
                       </p>
                     </div>

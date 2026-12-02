@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -152,43 +151,24 @@ export function EditalJsonImportForm() {
             </label>
             <label className="block space-y-1">
               <span className="text-sm font-medium text-zinc-800">
-                Dê um nome aqui para o seu perfil de estudos para essa prova{" "}
-                <span className="text-red-600">*</span>
+                Título da prova <span className="text-red-600">*</span>
               </span>
               <input
                 type="text"
                 required
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
-                placeholder="Ex.: TJSP Analista — 2026"
+                placeholder="Ex.: Cremerj — Analista"
                 className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
               />
               <span className="text-xs text-zinc-500">
-                Não é opcional — será o nome que aparece em Provas.
+                Não é opcional — será o nome que aparece lá em Provas.
               </span>
             </label>
             {erro && <p className="text-sm text-red-600">{erro}</p>}
-            {okMsg && (
-              <div className="space-y-2">
-                <p className="text-sm text-emerald-700">{okMsg}</p>
-                <div className="flex flex-wrap gap-2">
-                  {novoId ? (
-                    <a
-                      href={`#edital-${novoId}`}
-                      className="rounded-lg border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-50"
-                    >
-                      Ir ao cargo
-                    </a>
-                  ) : null}
-                  <Link
-                    href="/editais"
-                    className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
-                  >
-                    Ver provas
-                  </Link>
-                </div>
-              </div>
-            )}
+            {okMsg ? (
+              <p className="text-sm text-emerald-700">{okMsg}</p>
+            ) : null}
             <button
               type="submit"
               disabled={pending || !texto.trim() || !titulo.trim()}

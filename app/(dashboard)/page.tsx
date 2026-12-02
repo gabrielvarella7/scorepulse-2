@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CargoSelect } from "@/components/CargoSelect";
 import { EditalJsonImportForm } from "@/components/EditalJsonImportForm";
 import { prisma } from "@/lib/prisma";
@@ -8,7 +9,7 @@ type SearchParams = Promise<{
   novo?: string;
 }>;
 
-export default async function NovoEditalPage({
+export default async function NovaProvaPage({
   searchParams,
 }: {
   searchParams: SearchParams;
@@ -23,27 +24,46 @@ export default async function NovoEditalPage({
       })
     : null;
 
+  const mostrandoTriagem = Boolean(novoEdital);
+
   return (
     <div className="space-y-8">
-      <section>
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
-          Nova prova
-        </h1>
-        <p className="mt-2 text-zinc-600">
-          Baixe o PDF da banca, anexe no{" "}
-          <a
-            href="https://gemini.google.com/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-sky-800 underline underline-offset-2"
+      <section className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
+            Nova prova
+          </h1>
+          {!mostrandoTriagem ? (
+            <p className="mt-2 text-zinc-600">
+              Baixe o PDF da banca, anexe no{" "}
+              <a
+                href="https://gemini.google.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-sky-800 underline underline-offset-2"
+              >
+                Gemini
+              </a>
+              , cole o código, e depois cole a resposta aqui.
+            </p>
+          ) : (
+            <p className="mt-2 text-zinc-600">
+              Triagem pronta — selecione o cargo para importar o Conteúdo
+              Programático.
+            </p>
+          )}
+        </div>
+        {mostrandoTriagem ? (
+          <Link
+            href="/"
+            className="rounded-lg border border-sky-300 bg-white px-3 py-1.5 text-sm font-medium text-sky-900 hover:bg-sky-50"
           >
-            Gemini
-          </a>
-          , cole o código, e depois cole a resposta aqui.
-        </p>
+            Nova prova
+          </Link>
+        ) : null}
       </section>
 
-      <EditalJsonImportForm />
+      {!mostrandoTriagem ? <EditalJsonImportForm /> : null}
 
       {novoEdital ? (
         <section
@@ -56,8 +76,7 @@ export default async function NovoEditalPage({
             </p>
             <h2 className="font-semibold text-zinc-900">{novoEdital.titulo}</h2>
             <p className="text-sm text-zinc-500">
-              {novoEdital.banca ?? "Banca n/d"} · {novoEdital.arquivoNome} ·
-              status: {novoEdital.status}
+              {novoEdital.banca ?? "Banca n/d"} · status: {novoEdital.status}
             </p>
           </div>
           {novoEdital.cargos.length > 0 ? (
