@@ -11,14 +11,18 @@ export async function GET(request: Request) {
     nivelRaw === "MEDIO" || nivelRaw === "SUPERIOR"
       ? (nivelRaw as NivelEscolaridade)
       : undefined;
-  const limit = Number(searchParams.get("limit") ?? "20");
+  const rawLimit = Number(searchParams.get("limit") ?? "20");
+  const limit = Math.min(
+    Math.max(Number.isFinite(rawLimit) ? rawLimit : 20, 1),
+    50,
+  );
 
   const provider = getQuestionProvider();
   const questoes = await provider.buscar({
     assuntoId,
     banca,
     nivel,
-    limit: Number.isFinite(limit) ? limit : 20,
+    limit,
   });
 
   return NextResponse.json(questoes);

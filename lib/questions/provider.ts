@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import type { QuestaoDTO, QuestaoFiltro, QuestionProvider } from "./types";
 import { MockQuestionProvider } from "./mock";
+import {
+  ApiDasQuestoesProvider,
+  hasApiDasQuestoesKey,
+} from "./api-das-questoes";
 
 /**
  * Provider baseado no banco (seed). Fallback para mock se vazio.
@@ -14,7 +18,6 @@ export class DbQuestionProvider implements QuestionProvider {
     } = {};
 
     if (filtro.banca) {
-      // SQLite não tem mode insensitive nativo no Prisma; filtro case-sensitive
       where.banca = { equals: filtro.banca };
     }
     if (filtro.nivel) {
@@ -24,14 +27,20 @@ export class DbQuestionProvider implements QuestionProvider {
       where.assuntos = { some: { assuntoId: filtro.assuntoId } };
     }
 
+    const take = Math.min(Math.max(filtro.limit ?? 20, 1), 50);
+
     const rows = await prisma.questao.findMany({
       where,
       include: { alternativas: { orderBy: { letra: "asc" } } },
-      take: filtro.limit ?? 20,
+      take,
     });
 
     if (rows.length === 0) {
-      return new MockQuestionProvider().buscar(filtro);
+      const mock = await new MockQuestionProvider().buscar({
+        ...filtro,
+        limit: take,
+      });
+      return mock.map((q) => ({ ...q, fonte: "mock" as const }));
     }
 
     return rows.map(
@@ -47,11 +56,15 @@ export class DbQuestionProvider implements QuestionProvider {
           letra: a.letra,
           texto: a.texto,
         })),
+        fonte: "db",
       }),
     );
   }
 }
 
 export function getQuestionProvider(): QuestionProvider {
+  if (hasApiDasQuestoesKey()) {
+    return new ApiDasQuestoesProvider();
+  }
   return new DbQuestionProvider();
 }

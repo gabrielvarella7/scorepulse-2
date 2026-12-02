@@ -59,6 +59,7 @@ No Cursor hosting, `DATABASE_URL` é injetada automaticamente (Postgres do app).
 - `GEMINI_MODEL` — padrão `gemini-3.8-flash`.
 - `LLM_PDF_MODE` — `auto` (Gemini: texto se der, bytes se escaneado), `text` ou `pdf`.
 - `OPENAI_API_KEY` / `OPENAI_MODEL` — só se `LLM_PROVIDER=openai`.
+- `API_DAS_QUESTOES_API_KEY` — opcional; com ela, `/questoes` usa a [API das Questões](https://www.apidasquestoes.com.br) (gabarito sob demanda). Sem chave, usa banco local / mock.
 
 Após alterar o `.env`, **reinicie** `npm run dev` (Next só carrega env na inicialização).
 

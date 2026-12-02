@@ -13,9 +13,11 @@ export type QuestaoDTO = {
   banca: string;
   nivel: NivelEscolaridade;
   ano: number | null;
+  /** Vazio quando a fonte é API das Questões (gabarito sob demanda). */
   gabarito: string;
   explicacao: string | null;
   alternativas: { letra: string; texto: string }[];
+  fonte?: "api" | "db" | "mock";
 };
 
 export interface QuestionProvider {

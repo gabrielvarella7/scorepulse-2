@@ -38,7 +38,8 @@ export default async function QuestoesPage({
           Questões
         </h1>
         <p className="mt-2 text-zinc-600">
-          Filtros: assunto_id, banca, nível. Responda e use{" "}
+          Filtros: assunto, banca, nível. Com a chave da API das Questões,
+          o bloco vem do acervo real (gabarito na correção). Responda e use{" "}
           <strong>Finalizar Bloco</strong>.
         </p>
         <p className="mt-1 text-sm text-zinc-500">

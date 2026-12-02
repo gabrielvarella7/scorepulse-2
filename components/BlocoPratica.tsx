@@ -13,6 +13,7 @@ type Questao = {
   gabarito: string;
   explicacao: string | null;
   alternativas: Alternativa[];
+  fonte?: "api" | "db" | "mock";
 };
 
 export function BlocoPratica({
@@ -28,27 +29,80 @@ export function BlocoPratica({
 }) {
   const router = useRouter();
   const [respostas, setRespostas] = useState<Record<string, string>>({});
+  const [gabaritos, setGabaritos] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const q of questoes) {
+      if (q.gabarito) initial[q.id] = q.gabarito.toUpperCase();
+    }
+    return initial;
+  });
   const [finalizado, setFinalizado] = useState(false);
   const [pending, setPending] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const [resultado, setResultado] = useState({
+    acertos: 0,
+    erros: 0,
+    total: questoes.length,
+  });
 
-  const resultado = useMemo(() => {
-    let acertos = 0;
-    for (const q of questoes) {
-      if (respostas[q.id] === q.gabarito) acertos += 1;
-    }
-    return { acertos, erros: questoes.length - acertos, total: questoes.length };
-  }, [questoes, respostas]);
+  const precisaCorrigirViaApi = useMemo(
+    () => questoes.some((q) => q.fonte === "api" || !q.gabarito),
+    [questoes],
+  );
 
   async function finalizar() {
-    if (!assuntoId) {
-      setFinalizado(true);
-      setMensagem("Bloco finalizado (sem assunto_id — não salvo).");
-      return;
-    }
     setPending(true);
     setMensagem(null);
     try {
+      let acertos = 0;
+      let erros = 0;
+      const resolved = { ...gabaritos };
+
+      if (precisaCorrigirViaApi) {
+        const res = await fetch("/api/questoes/corrigir", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ respostas }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error ?? "Falha ao corrigir");
+        acertos = json.acertos ?? 0;
+        erros = json.erros ?? 0;
+        const map = json.gabaritos as Record<
+          string,
+          { resposta: string | null; anulada: boolean }
+        >;
+        for (const [id, g] of Object.entries(map ?? {})) {
+          if (g.resposta) resolved[id] = g.resposta;
+        }
+        setGabaritos(resolved);
+        if (json.semGabarito > 0 || json.anuladas > 0) {
+          setMensagem(
+            `Corrigido: ${acertos}/${questoes.length} acertos` +
+              (json.anuladas ? ` · ${json.anuladas} anulada(s)` : "") +
+              (json.semGabarito
+                ? ` · ${json.semGabarito} sem gabarito`
+                : ""),
+          );
+        }
+      } else {
+        for (const q of questoes) {
+          const g = resolved[q.id] ?? q.gabarito;
+          if (respostas[q.id] === g) acertos += 1;
+          else erros += 1;
+        }
+      }
+
+      setResultado({ acertos, erros, total: questoes.length });
+
+      if (!assuntoId) {
+        setFinalizado(true);
+        setMensagem(
+          `Bloco finalizado (sem assunto_id — não salvo): ${acertos}/${questoes.length}.`,
+        );
+        return;
+      }
+
       const res = await fetch("/api/blocos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -56,17 +110,15 @@ export function BlocoPratica({
           assuntoId,
           banca: banca || null,
           nivel: nivel || null,
-          totalQuestoes: resultado.total,
-          acertos: resultado.acertos,
-          erros: resultado.erros,
+          totalQuestoes: questoes.length,
+          acertos,
+          erros,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Falha ao salvar bloco");
       setFinalizado(true);
-      setMensagem(
-        `Bloco salvo: ${resultado.acertos}/${resultado.total} acertos.`,
-      );
+      setMensagem(`Bloco salvo: ${acertos}/${questoes.length} acertos.`);
       router.refresh();
     } catch (err) {
       setMensagem(err instanceof Error ? err.message : "Erro");
@@ -89,13 +141,17 @@ export function BlocoPratica({
           <p className="text-xs text-zinc-500">
             Questão {idx + 1} · {q.banca}
             {q.ano ? ` · ${q.ano}` : ""} · {q.nivel}
+            {q.fonte === "api" ? " · API das Questões" : ""}
           </p>
-          <p className="mt-2 font-medium text-zinc-900">{q.enunciado}</p>
+          <p className="mt-2 whitespace-pre-wrap font-medium text-zinc-900">
+            {q.enunciado}
+          </p>
           <ul className="mt-3 space-y-2">
             {q.alternativas.map((a) => {
               const selected = respostas[q.id] === a.letra;
               const showGabarito = finalizado;
-              const correta = a.letra === q.gabarito;
+              const gab = gabaritos[q.id] || q.gabarito;
+              const correta = Boolean(gab) && a.letra === gab;
               return (
                 <li key={a.letra}>
                   <label
@@ -147,7 +203,7 @@ export function BlocoPratica({
           onClick={finalizar}
           className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-50"
         >
-          {pending ? "Salvando…" : "Finalizar Bloco"}
+          {pending ? "Corrigindo…" : "Finalizar Bloco"}
         </button>
         {finalizado && (
           <span className="text-sm text-zinc-700">
